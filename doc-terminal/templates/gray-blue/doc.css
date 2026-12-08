@@ -1,0 +1,97 @@
+/* ===== 문서 바탕: 「회색파랑이」 한글 보고서 객체 (원본 PDF와 대조해 맞춤, A4 794×1123px, 모든 클래스는 d- 접두사)
+   쪽 여백 좌우 20mm·위아래 15mm, 바탕글 휴먼명조 13pt·줄 간격 200%, 어절 단위 줄바꿈·양쪽 정렬
+   표지·개요(소제목)·문단 글머리표·표 디자인은 여기 없다 → 스킬의 designs/<종류>/<이름>.css (터미널에서 고름)
+   한컴 전용 글꼴이 없으면 HY·맑은 고딕 글꼴로 대신 그린다 ===== */
+/* 크롬·엣지는 한컴 HY 글꼴을 이름만으로는 못 찾는다. local()로 불러와 별칭을 붙인다 */
+@font-face{font-family:"GB Myeong";src:local("휴먼명조"),local("HY신명조"),local("HYSinMyeongJo-Medium")}
+@font-face{font-family:"GB Jungo";src:local("한양중고딕"),local("HY중고딕"),local("HYGothic-Medium")}
+@font-face{font-family:"GB Head";src:local("HY헤드라인M"),local("HYHeadLine-Medium")}
+@font-face{font-family:"GB Mokgak";src:local("HY목각파임B"),local("HYPMokGak-Bold")}
+@font-face{font-family:"GB Yet";src:local("휴먼옛체"),local("HY헤드라인M"),local("HYHeadLine-Medium")}
+/* 서식 디자인 파일이 쓰는 변수: --blue(강조색) --myeong --jungo --malgun --head --yet --sym */
+.page{--blue:#03689D;
+  --myeong:"GB Myeong","Noto Serif KR","Batang",serif;
+  --jungo:"GB Jungo","Malgun Gothic",sans-serif;
+  --malgun:"맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif;
+  --head:"GB Head","Malgun Gothic",sans-serif;
+  --mokgak:"GB Mokgak","GB Head",sans-serif;
+  --yet:"GB Yet","Malgun Gothic",sans-serif;
+  --sym:"Segoe UI Symbol","Malgun Gothic",sans-serif;
+  position:relative;width:794px;height:1123px;background:#fff;color:#000;padding:57px 76px;box-sizing:border-box;overflow:hidden;
+  font-family:var(--myeong);font-size:17.33px;line-height:2;word-break:keep-all;overflow-wrap:break-word;text-align:justify;color-scheme:light}
+.page *{box-sizing:border-box}
+.page p{margin:0}
+.page img{display:block}
+.page table{border-collapse:collapse;table-layout:fixed}
+.page td{padding:0}
+.page .tbd{background:#fef3c7;border-radius:3px;padding:0 2px;color:#92400e}
+.d-pno{position:absolute;left:0;right:0;bottom:40px;text-align:center;font:13.3px/1 var(--malgun);color:#000}
+.d-just{text-align:justify;text-align-last:justify}
+
+/* 빈 쪽 */
+.d-blank{position:absolute;left:0;right:0;top:328px;text-align:center;font:17.3px/28px var(--myeong)}
+
+/* 목차 */
+.d-toc-bar{position:absolute;left:76px;top:56px;width:632px;height:75px}
+.d-toc-bar img{width:100%;height:100%}
+.d-toc-bar span{position:absolute;left:23px;top:0;height:75px;display:flex;align-items:center;gap:58px;color:#fff;font:40px/1 var(--mokgak)}
+.d-toc{position:absolute;left:100px;right:100px;top:190px}
+.d-toc .c{display:flex;align-items:baseline;gap:14px;margin:26px 0 4px;font:24px/1.6 var(--head)}
+.d-toc .c:first-child{margin-top:0}
+.d-toc .c b{color:var(--blue);font:700 26px/1 var(--myeong);-webkit-text-stroke:1.4px var(--blue);min-width:34px}
+.d-toc .s{display:flex;align-items:baseline;gap:10px;margin:0 0 0 48px;font:17.3px/2 var(--myeong)}
+.d-toc .dots{flex:1;border-bottom:2px dotted #9aa3ad;transform:translateY(-7px)}
+.d-toc .pg{font:17.3px/1 var(--malgun);min-width:20px;text-align:right}
+
+/* 간지 (대제목 쪽). 큰 로마숫자는 data-cnum이면 터미널이 Ⅰ·Ⅱ…로 센다 */
+.d-dv-who{position:absolute;right:90px;top:64px;display:flex;align-items:center;gap:10px}
+.d-dv-who img{width:43px;height:42px}
+.d-dv-who span{font:15px/18px var(--head);letter-spacing:-.08em;text-align:left}
+.d-dv-num{position:absolute;left:95px;width:60px;top:118px;text-align:center;font:127px/1 var(--myeong);transform:scaleX(.75)}
+.d-dv-line{position:absolute;left:199px;top:118px;height:858px;border-left:1.3px solid #000}
+.d-dv-ttl{position:absolute;left:245px;right:60px;top:160px;font:700 28px/1.4 var(--myeong);letter-spacing:.04em;text-align:left}
+
+/* 보고서 머리표 (약식 보고서 첫 쪽) */
+.d-rh{width:636px;margin:3px auto 22px}
+.d-rh td{text-align:center;vertical-align:middle}
+.d-rh .r0 td{height:56px;border-top:2px solid #000;border-bottom:1px dotted #000}
+.d-rh .r0 .l{border-right:1px dotted #000}
+.d-rh .r0 .l img{width:102px;height:52px;margin:0 auto}
+.d-rh .r0 .t{padding:0 8px;font:700 29.3px/38px var(--malgun)}
+.d-rh .r1 td{height:27px;border-bottom:2px solid #000;font:13.3px/1.3 var(--malgun)}
+.d-rh .r1 .l{border-right:1px dotted #000;font-size:12.5px;letter-spacing:-.05em}
+.d-red{color:#f00;font-weight:700}
+
+/* 개요 상자 */
+.d-ov{width:617px;border:1px dotted #000;background:#E4FBFF;padding:12px 10px 10px 8px;margin:0 0 4px;font:14.7px/2 var(--jungo);letter-spacing:-.04em}
+.d-ov p+p{margin-left:6px;padding-left:3.4em;text-indent:-3.4em}
+.d-ov b{font-weight:700}
+.d-ov u{text-underline-offset:3px}
+
+/* 강조 상자: 회색 제목 탭이 위 테두리에 걸침 */
+.d-em{position:relative;width:625px;margin:24px 0 10px}
+.d-em::before{content:"";position:absolute;left:0;top:14px;width:28px;height:18px;border-top:1px solid #000;border-left:1px solid #000}
+.d-em::after{content:"";position:absolute;left:480px;right:0;top:19px;height:13px;border-top:1px solid #000;border-right:1px solid #000}
+.d-em .tab{position:relative;z-index:1;margin-left:28px;width:452px;height:32px;display:flex;align-items:center;padding-left:10px;background:#D9D9D9;font:700 14.7px/1 var(--jungo);letter-spacing:.12em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.d-em .bd{min-height:127px;display:flex;align-items:center;padding:0 6px;border:1px solid #000;border-top:0;font:14.7px/2 var(--jungo);text-align:justify}
+
+/* 일정표: 왼쪽 색띠가 아래로 갈수록 진해짐 (일반 표는 designs/table) */
+.d-tl{width:642px;margin:0 0 10px;font:14.7px/1.6 var(--jungo);text-align:left}
+.d-tl th{height:27px;background:#E5E5E5;border-bottom:1px solid #ccc;font:700 15px/1.3 var(--malgun);text-align:center;letter-spacing:.06em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.d-tl th+th{border-left:1px solid #999}
+.d-tl th:nth-child(2){border-left:0}
+.d-tl td{height:62px;border-top:1px solid #999;border-bottom:1px solid #999;padding:6px 10px;vertical-align:middle}
+.d-tl td+td{border-left:1px solid #999}
+.d-tl td.k{padding:0}
+.d-tl td.d{border-left:0;padding:6px 1px;text-align:center;white-space:nowrap;font:700 15px/1.3 var(--malgun);letter-spacing:-.06em}
+.d-tl td.d .tbd{padding:0}
+.d-tl tr:nth-child(2) td.k{background:#E6EEF7}
+.d-tl tr:nth-child(3) td.k{background:#C1D6ED}
+.d-tl tr:nth-child(4) td.k{background:#A0BEE0}
+.d-tl tr:nth-child(5) td.k{background:#719FD1}
+.d-tl tr:nth-child(6) td.k{background:#2B5686}
+.d-tl tr:nth-child(7) td.k{background:#18304B}
+.d-tl tr:nth-child(8) td.k{background:#0E1C2C}
+
+/* 끝 쪽: 가운데 공단 로고 */
+.d-end{position:absolute;left:247px;top:473px;width:295px;height:85px}

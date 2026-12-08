@@ -1,0 +1,13 @@
+/* 표 디자인 「회색파랑이」 — 위 굵은 선, 회색 머리줄, 가는 회색 칸 선(바깥 세로선 없음)
+   쪽 안 표기: <table class="d-t"><colgroup>…</colgroup><tr><th>…</th></tr><tr><td>…</td></tr></table>
+   칸 정렬은 터미널 「편집」에서 바꾸거나 칸에 data-al="l|c|r|j|d"(왼쪽·가운데·오른쪽·양쪽·배분), data-va="t|m|b"
+@label 회색파랑이
+@hint 위 굵은 선 · 회색 머리줄 · 가는 회색 칸 선
+@order 1
+*/
+.d-t{width:100%;margin:6px 0 12px;border-top:2px solid #333;border-bottom:1.5px solid #333;font:14.7px/1.6 var(--jungo)}
+.d-t th{height:30px;padding:4px 8px;background:#E5E5E5;border:1px solid #999;border-top:0;font:700 15px/1.3 var(--malgun);text-align:center;vertical-align:middle;letter-spacing:.02em}
+.d-t td{padding:5px 8px;border:1px solid #999;vertical-align:middle;text-align:left}
+.d-t tr>th:first-child,.d-t tr>td:first-child{border-left:0}
+.d-t tr>th:last-child,.d-t tr>td:last-child{border-right:0}
+.d-t caption{caption-side:top;text-align:left;padding-bottom:4px;font:700 14.7px/1.5 var(--malgun)}

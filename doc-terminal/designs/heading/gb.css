@@ -1,0 +1,24 @@
+/* 개요 디자인 「회색파랑이」 — 본문 소제목 4단계(개요 2~5). 원본 PDF와 맞춘 값
+   쪽 안 표기: <div class="d-h l1"><b class="n" data-hnum="1"></b><span class="t">제목</span></div>  (l1~l4, data-hnum 1~4)
+@label 회색파랑이
+@hint 파란 네모 번호 + 회색 띠 · 1 → 1.1 → 가 → (1)
+@format {1}|{1}.{2}|{3ko}|({4})
+@order 1
+*/
+.d-h{position:relative;display:flex;align-items:stretch;font-family:var(--malgun);font-weight:700;white-space:pre;text-align:left}
+.d-h .n{flex:none;display:flex;align-items:center;justify-content:center;background:var(--blue,#03689D);color:#fff;font:400 20px/1 var(--head)}
+.d-h .t{display:flex;align-items:center}
+.d-h.l1{height:34px;margin:44px 0 18px}
+.d-h.l1:first-child{margin-top:22px}
+.d-rh + .d-h.l1{margin-top:22px}
+.d-h.l1 .n{width:37px}
+.d-h.l1 .t{flex:1;margin-left:9px;padding-left:10px;background:#F2F2F2;font-size:20px}
+.d-h.l2{height:34px;margin:18px 0 18px}
+.d-h.l2 .n{width:45px;font-size:17.3px}
+.d-h.l2 .t{margin-left:11px;font-size:17.3px}
+.d-h.l3{height:26px;margin:13px 0 12px}
+.d-h.l3 .n{width:22px;background:none;color:#000;font:700 17.3px/1 var(--malgun);border-bottom:3px solid var(--blue,#03689D)}
+.d-h.l3 .t{margin-left:15px;font-size:17.3px}
+.d-h.l4{height:26px;margin:10px 0 8px 18px}
+.d-h.l4 .n{background:none;color:var(--blue,#03689D);font:700 16px/1 var(--malgun)}
+.d-h.l4 .t{margin-left:6px;font-size:16px}

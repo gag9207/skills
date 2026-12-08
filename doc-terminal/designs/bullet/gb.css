@@ -1,0 +1,18 @@
+/* 문단 글머리표 「회색파랑이」 — 4단계 + 참고(※). 원본 PDF와 맞춘 위치(기호 / 글 시작, 여백 기준)
+   쪽 안 표기: <p class="d-b1">…</p> (d-b1~d-b4, 참고 d-bn). 줄이 바뀌면 둘째 줄은 글 시작에 맞춘다
+@label 회색파랑이
+@hint ❑ → ❍ → - → ㆍ, 참고 ※
+@order 1
+*/
+.d-b1,.d-b2,.d-b3,.d-b4,.d-bn{position:relative;text-align:justify}
+.d-b1{padding-left:32px}
+.d-b2{padding-left:50px}
+.d-b3{padding-left:64px}
+.d-b4{padding-left:87px}
+.d-bn{padding-left:80px}
+.d-b1::before,.d-b2::before,.d-b3::before,.d-b4::before,.d-bn::before{position:absolute;top:0}
+.d-b1::before{content:"❑";left:0;font-family:var(--sym)}
+.d-b2::before{content:"❍";left:18px;font-family:var(--sym)}
+.d-b3::before{content:"-";left:35px}
+.d-b4::before{content:"ㆍ";left:58px}
+.d-bn::before{content:"※";left:54px}

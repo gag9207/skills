@@ -1,0 +1,15 @@
+/* 개요 디자인 「파랑 띠형」 — 1단계는 파란 띠에 흰 글씨, 2단계는 왼쪽 막대
+@label 파랑 띠형
+@hint 1단계 파란 띠·흰 글씨, 2단계 왼쪽 막대 · 1. → (1) → 가. → 1)
+@format {1}.|({2})|{3ko}.|{4})
+@order 3
+*/
+.d-h{display:flex;align-items:center;gap:8px;font-family:var(--malgun);font-weight:700;white-space:pre;text-align:left;line-height:1.4}
+.d-h.l1{height:36px;margin:44px 0 16px;padding:0 12px;gap:10px;background:var(--blue,#03689D);color:#fff;font-size:19px}
+.d-h.l1:first-child{margin-top:22px}
+.d-rh + .d-h.l1{margin-top:22px}
+.d-h.l2{height:30px;margin:16px 0 12px;padding-left:10px;border-left:6px solid var(--blue,#03689D);font-size:17.3px}
+.d-h.l2 .n{color:var(--blue,#03689D)}
+.d-h.l3{margin:12px 0 8px 4px;font-size:17.3px}
+.d-h.l4{margin:10px 0 6px 18px;font-size:16px;font-weight:400}
+.d-h.l4 .n{font-weight:700}
