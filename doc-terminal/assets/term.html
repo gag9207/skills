@@ -239,6 +239,14 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
 /* 편집 모드: 문서 안 표 칸·문단·그림을 눌러 고른다 */
 .stage.ed .page{pointer-events:auto;cursor:default}
 .stage.ed .ed-hov{outline:2px dashed var(--accent)!important;outline-offset:1px;cursor:pointer}
+/* 문단 추가 ⊕: 본문 덩어리 왼쪽 여백에 뜬다 */
+.stage{position:relative}
+.stage .npadd{position:absolute;z-index:6;width:22px;height:22px;padding:0;border-radius:50%;border:1.5px solid var(--accent);background:#fff;color:var(--accent);font:700 16px/19px var(--font);text-align:center;cursor:pointer;box-shadow:0 1px 3px rgb(0 0 0 / .15)}
+.stage .npadd:hover{background:var(--accent);color:#fff}
+.stage .npadd[hidden]{display:none}
+.page [data-np]{outline:1px dashed rgb(3 104 157 / .35);outline-offset:2px;min-height:1em}
+.page [data-np].np-rm{text-decoration:line-through;text-decoration-color:#c00;opacity:.45}
+@media print{.page [data-np]{outline:0}}
 .stage.ed .ed-sel{outline:2.5px solid var(--sel)!important;outline-offset:1px}
 .stage .page .txe{outline:2px solid var(--accent)!important;outline-offset:2px;background:#fffbe6!important;cursor:text;caret-color:#e11d48}
 /* 편집 상자·넣은 그림 조절: 이름은 왼쪽, 고르는 단추는 오른쪽 끝에 붙인다 */
@@ -306,6 +314,8 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
           <button type="button" class="btn sm" id="addPg" title="이 쪽 뒤에 새 쪽을 넣습니다">＋ 쪽 추가</button>
           <button type="button" class="btn sm" id="delPg" title="이 쪽을 문서에서 뺍니다. 왼쪽 목록 아래에서 되살릴 수 있습니다">－ 쪽 삭제</button>
           <button type="button" class="btn sm" id="noBox">영역 없이 의견</button>
+          <button type="button" class="btn sm" id="undoBtn" title="방금 한 직접 편집을 되돌립니다 (Ctrl+Z)">↶ 되돌리기</button>
+          <button type="button" class="btn sm" id="redoBtn" title="되돌린 편집을 다시 합니다 (Ctrl+Y)">↷ 다시</button>
           <button type="button" class="btn sm" id="cptBtn" title="그림 크기를 조절해 장마다 내용을 알차게 채웁니다: 아래가 많이 비거나 표·그림만 다음 장으로 넘어간 곳을 맞춥니다. 결과는 직접 편집으로 남고 Ctrl+Z로 되돌립니다">컴팩트</button>
           <div class="seg zoomc" role="group" aria-label="쪽 크기">
             <button type="button" id="zOut" title="쪽 작게 (Ctrl+휠)" aria-label="쪽 작게">－</button>
@@ -388,7 +398,7 @@ function saveEdits(){try{localStorage.setItem(EKEY,JSON.stringify(EDITS));return
   const before=JSON.stringify(EDITS);
   EDITS.pages=EDITS.pages.filter(op=>!BUILT.some(p=>p.dataset.edit===op.id));
   EDITS.del=EDITS.del.filter(k=>BUILT.some(p=>p.dataset.edit===k||p.dataset.title===k)||EDITS.pages.some(op=>op.id===k));
-  EDITS.els=EDITS.els.filter(op=>!(op.t==='img'&&BUILT.some(p=>p.querySelector('[data-edit="'+op.id+'"]'))));
+  EDITS.els=EDITS.els.filter(op=>!((op.t==='img'||op.t==='np')&&BUILT.some(p=>p.querySelector('[data-edit="'+op.id+'"]'))));
   if(JSON.stringify(EDITS)!==before)saveEdits();
 })();
 const ADDED=new Map();
@@ -577,6 +587,9 @@ function applyElOps(){
       if(a===p){const pn=[...p.children].find(c=>c.hasAttribute('data-pno'));p.insertBefore(f,pn||null);}
       else if(op.where==='in')a.append(f);else a.after(f);
       return;}
+    if(op.t==='np'){ /* 추가한 문단: 고른 덩어리(또는 앞서 추가한 문단) 바로 아래 */
+      const a=op.afterNp?p.querySelector('[data-np="'+op.afterNp+'"]'):resolve(p,op.path,op.fps&&op.fps[0]);if(!a){STALE.add(op.id);return;}
+      const q=document.createElement('p');q.className=op.cls||'d-b2';q.setAttribute('data-ins','');q.setAttribute('data-np',op.id);if(op.al)q.dataset.al=op.al;if(op.fit)q.setAttribute('data-fit','');if(op.rm)q.classList.add('np-rm');q.innerHTML=op.html||'';a.after(q);return;}
     if(op.t==='figx'){const f=bakedFig(op.fid,p);if(!f){STALE.add(op.id);return;}
       const im=f.querySelector('img');if(op.w&&im)im.style.width=op.w+'%';if(op.al)f.dataset.al=op.al;
       if(op.cap!=null){let c=f.querySelector('figcaption');if(op.cap){if(!c){c=document.createElement('figcaption');f.append(c);}c.textContent=op.cap;}else if(c)c.remove();}
@@ -596,7 +609,7 @@ function applyElOps(){
 /* 처음 열 때 한 번: 원본에 이미 같은 정렬·한 줄 입력이 들어 있으면 그 편집은 옮겨진 것이므로 지운다 */
 function pruneEls(){
   const keep=EDITS.els.filter(op=>{
-    if(op.t==='img')return true;
+    if(op.t==='img'||op.t==='np')return true;
     const p=pageByKey(op.page);if(!p)return true;
     /* 원본 그림 고침: 원본 그림이 이미 그 폭·정렬·설명이면(또는 그림이 원본에서 빠졌으면) 옮겨진 것 */
     if(op.t==='figx'){const f=bakedFig(op.fid,p);if(!f)return false;const s=figState(f);
@@ -974,8 +987,22 @@ function editDo(fn,msg){
   /* 요청 칸이 열려 있으면 이 편집은 저장 전(임시): 처음 바뀌는 순간의 목록을 기억한다 */
   if(draft&&!PEND&&JSON.stringify(EDITS.els)!==e0){PEND={d:draft,base:e0,bm:new Map(JSON.parse(e0).map(o=>[o.id,JSON.stringify(o)]))};try{sessionStorage.setItem(PKEY,e0);}catch(e){}}
   if(!saveEdits()){EDITS=JSON.parse(snap);if(!had&&PEND){PEND=null;try{sessionStorage.removeItem(PKEY);}catch(e){}}return false;}
+  if(JSON.stringify(EDITS)!==snap){UNDO.push(snap);if(UNDO.length>60)UNDO.shift();REDO=[];}
   refreshDoc();render();
   if(msg)toast(msg+(PEND&&PEND.d===draft&&!/수정 요청 저장/.test(msg)?' 「수정 요청 저장」을 눌러야 남습니다.':''),PEND?4000:0);return true;}
+/* ---------- 되돌리기(Ctrl+Z)·다시 하기(Ctrl+Y, Ctrl+Shift+Z): 직접 편집(글 고침·지우기·문단 추가·정렬·그림·쪽 추가/삭제 등)을 한 단계씩.
+   이 화면을 연 동안만 기억한다(새로 열면 처음부터) ---------- */
+let UNDO=[],REDO=[];
+function undoStep(back){
+  const from=back?UNDO:REDO,to=back?REDO:UNDO;
+  if(!from.length){toast(back?'되돌릴 편집이 없습니다.':'다시 할 편집이 없습니다.');return;}
+  if(TXE)endTextEdit(false);if(NPE)npEnd(false);
+  const now=JSON.stringify(EDITS),snap=from.pop();EDITS=JSON.parse(snap);
+  if(!saveEdits()){EDITS=JSON.parse(now);from.push(snap);return;}
+  to.push(now);CPT_UNDO=null;
+  if(ESEL&&ESEL.kind==='np'&&!EDITS.els.some(o=>o.id===ESEL.id))ESEL=null;
+  refreshDoc();render();toast(back?'되돌렸습니다. (다시 하기: Ctrl+Y)':'다시 했습니다.');
+}
 /* 저장 전 직접 수정 목록: ch = 새로 생기거나 바뀐 편집, gone = 없앤 편집(처음 글로·한 줄 입력 끄기 등) */
 function pendDiff(){
   if(!PEND)return {ch:[],gone:[]};
@@ -1049,6 +1076,7 @@ function renderStage(){
   {const zv=curZ();if(zv){st.classList.add('zoom');st.style.setProperty('--z',zv);}} /* 새 장도 지금 배율(페이지 전체보기면 계산한 값)로 */
   if(flashIdx>=0){const t=st.querySelectorAll('.tbd')[flashIdx];if(t)t.classList.add('flash');}
   /* 편집 모드에서도 저장한 요청의 자리를 영역 드래그처럼 상자·번호로 보여 준다. 상자는 누름을 막지 않고(문단 고르기 그대로), 번호표만 누를 수 있다 */
+  wireAddPara(st);
   if(pick==='edit'){wireEdit(st);const ovp=el('div',{class:'ov pass','aria-hidden':'true'});addMarks(ovp);st.append(ovp);host.append(st);return;}
   const ov=el('div',{class:'ov','aria-label':'영역 선택 화면'});
   addMarks(ov);
@@ -1215,6 +1243,7 @@ function wireEdit(st){
   const pg=st.querySelector('.cv > .page');if(!pg)return;
   if(ESEL&&ESEL.n===cur){
     if(ESEL.kind==='fig'){const f=pg.querySelector('.d-fig[data-edit="'+ESEL.id+'"]');if(f)f.classList.add('ed-sel');}
+    else if(ESEL.kind==='np'){const q=pg.querySelector('[data-np="'+ESEL.id+'"]');if(q)q.classList.add('ed-sel');}
     else ESEL.paths.forEach(pa=>{const e=resolve(pg,pa);if(e)e.classList.add('ed-sel');});
   }
   let hov=null;
@@ -1222,10 +1251,105 @@ function wireEdit(st){
   pg.addEventListener('mouseleave',()=>{if(hov)hov.classList.remove('ed-hov');hov=null;});
   pg.addEventListener('click',e=>{
     if(TXE&&TXE.el.contains(e.target))return; /* 글 고치는 중에는 그 안을 눌러도 다시 고르지 않는다 */
+    {const q=e.target.closest&&e.target.closest('[data-np]');if(q){e.preventDefault();if(NPE&&NPE.el===q)return; /* 추가한 문단: 누르면 고르기(오른쪽에 편집 칸), 두 번 누르면 글 고치기 */
+      if(TXE)endTextEdit(true);ESEL={n:cur,kind:'np',id:q.dataset.np,paths:[]};edToDraft(null);if(e.detail===2)requestAnimationFrame(()=>npEdit(q.dataset.np));return;}}
     e.preventDefault();const dbl=e.detail===2;selectEd(pickTarget(e.target,pg),e.shiftKey,pg);
     if(dbl)startTextEdit(); /* 두 번 누르면 바로 글 고치기 */
   });
 }
+/* ---------- 문단 추가: 본문 덩어리 왼쪽 여백의 ⊕를 누르면 그 바로 아래에 빈 문단이 생기고 바로 글을 쓴다(편집 E번호, 원본에 굳힘)
+   글머리 문단 아래면 같은 수준, 그 밖(소제목·표·상자 등) 아래면 2단계(ㅇ) 문단. 글을 다 지우고 마치면 그 문단은 빠진다 ---------- */
+let NPE=null;
+function npBlocks(pg){return [...pg.children].filter(c=>!c.hasAttribute('data-pno')&&!c.hidden&&c.getClientRects().length);}
+function wireAddPara(st){
+  const pg=st.querySelector('.cv > .page');if(!pg||!['body',''].includes(pg.dataset.sec||''))return;
+  const b=el('button',{type:'button',class:'npadd',title:'이 아래에 문단 추가','aria-label':'이 아래에 문단 추가',hidden:''},'+');
+  let tgt=null;
+  b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
+  b.addEventListener('click',e=>{e.stopPropagation();if(tgt)addPara(tgt,pg);});
+  st.append(b);
+  st.addEventListener('mousemove',e=>{
+    if(e.target===b||NPE)return;
+    const y=e.clientY,bl=npBlocks(pg).find(c=>{const r=c.getBoundingClientRect();return y>=r.top-4&&y<=r.bottom+4;});
+    if(!bl){b.hidden=true;tgt=null;return;}
+    tgt=bl;const r=bl.getBoundingClientRect(),sr=st.getBoundingClientRect(),pr=pg.getBoundingClientRect();
+    b.hidden=false;b.style.top=(r.top-sr.top+Math.min(r.height,40)/2-11)+'px';b.style.left=Math.max(2,(pr.left-sr.left)+(r.left-pr.left)-30)+'px';
+  });
+  st.addEventListener('mouseleave',()=>{b.hidden=true;});
+}
+function addPara(bl,pg){
+  if(TXE)endTextEdit(true);
+  const BL=['d-b1','d-b2','d-b3','d-b4'],cls=BL.find(c=>bl.classList.contains(c))||'d-b2';
+  const o={t:'np',cls,html:'',after:''};
+  if(bl.hasAttribute('data-np'))o.afterNp=bl.dataset.np;
+  else{const pa=pathOf(bl,pg);if(pa==null){toast('여기에는 문단을 추가할 수 없습니다.');return;}o.path=pa;o.fps=[fpOf(bl)];o.desc=descOf([bl],pg);}
+  let op=null;
+  editDo(()=>{op=newOp(o);EDITS.els.push(op);},'문단을 추가했습니다. 글을 쓰고 Enter(또는 다른 곳 누르기)로 마치세요.');
+  if(pick!=='edit')setPick('edit');ESEL={n:cur,kind:'np',id:op.id,paths:[]};edToDraft(null,true);
+  requestAnimationFrame(()=>npEdit(op.id));
+}
+function npEdit(id){
+  const pg=stagePage();const q=pg&&pg.querySelector('[data-np="'+id+'"]');if(!q)return;
+  NPE={el:q,id,html0:cleanHTML(q)};
+  if(!q.innerHTML.trim())q.innerHTML='<br>';
+  q.setAttribute('contenteditable','true');q.setAttribute('spellcheck','false');q.classList.add('txe');q.focus();
+  const r=document.createRange();r.selectNodeContents(q);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
+  q.addEventListener('keydown',ev=>{
+    if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&(ev.code==='KeyB'||ev.code==='KeyU')){ev.preventDefault();ev.stopPropagation();document.execCommand(ev.code==='KeyB'?'bold':'underline',false,null);return;}
+    if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();npEnd(true);}
+    else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();npEnd(false);}});
+  q.addEventListener('blur',()=>npEnd(true));
+  q.addEventListener('paste',ev=>{const tx=ev.clipboardData&&ev.clipboardData.getData('text/plain');if(tx){ev.preventDefault();ev.stopPropagation();document.execCommand('insertText',false,tx.replace(/\s+/g,' '));}});
+  ESEL={n:cur,kind:'np',id,paths:[]};q.classList.add('ed-sel');renderPanel();fitAll($('panel'));
+}
+/* 추가한 문단의 모양(글머리 수준·정렬·한 줄 입력) 바꾸기·빼기: 그 문단 편집(op) 자체를 고친다 */
+function npSet(id,fn,msg){const op=EDITS.els.find(o=>o.id===id);if(!op)return;if(NPE)npEnd(true);editDo(()=>fn(op),msg);}
+function npReparent(op){EDITS.els.forEach(o=>{if(o.afterNp===op.id){if(op.afterNp)o.afterNp=op.afterNp;else{delete o.afterNp;o.path=op.path;o.fps=op.fps;o.desc=op.desc;}}});}
+function npRemove(id){const op=EDITS.els.find(o=>o.id===id);if(!op)return;if(NPE&&NPE.id===id){NPE.el.removeAttribute('contenteditable');NPE=null;}
+  /* 이미 저장한 요청(R번호)에 담긴 문단: 그 요청 칸을 열고 「저장 전 수정」으로 지운다. 「수정 요청 저장」을 눌러야 확정(지움)되고, 저장하지 않고 닫으면 되살아난다 */
+  const own=items.find(x=>isOpen(x)&&(x.eds||[]).includes(id));
+  if(own){
+    if(editId!==own.id)openForm(own.id);
+    editDo(()=>{op.rm=true;},'삭제 예정으로 표시했습니다. 「수정 요청 저장」을 누르면 지워집니다(저장하지 않고 닫으면 그대로).');
+    render();return;}
+  editDo(()=>{npReparent(op);EDITS.els=EDITS.els.filter(o=>o!==op);},'추가한 부분을 삭제했습니다. 「되돌리기」로 살릴 수 있습니다.');ESEL=null;
+  /* 저장 전 직접 수정 기록(PEND)의 처음 목록에도 이 문단이 있으면 뺀다: 요청 칸을 닫을 때 처음 목록으로 되돌리면서 문단이 다시 살아나지 않게 */
+  if(PEND){try{const bs=JSON.parse(PEND.base).filter(o=>o.id!==id);PEND.base=JSON.stringify(bs);PEND.bm.delete(id);try{sessionStorage.setItem(PKEY,PEND.base);}catch(e){}}catch(e){}}
+  /* 요청 칸이 이 문단을 가리키고 있으면: 빈 새 요청은 닫고, 적은 내용이 있으면 상자를 지운 자리의 줄로 줄인다(아래 문단을 잡지 않게) */
+  if(draft&&draft.place==='np:'+id){if(!editId&&!(draft.change||'').trim()&&!(draft.reason||'').trim()){closeForm();return;}
+    if(draft.box)draft.box=Object.assign({},draft.box,{h:0});draft.place='';}
+  render();}function npBox(id){
+  const op=EDITS.els.find(o=>o.id===id),q=stagePage()&&stagePage().querySelector('[data-np="'+id+'"]');if(!op||!q)return null;
+  const b=el('div');const grp=(k,...c)=>el('div',{class:'grp'},el('span',{class:'k',text:k}),...c);
+  const nb=(lab,tip,fn,cls,sty)=>{const x=el('button',{type:'button',class:'btn sm'+(cls?' '+cls:''),title:tip||'',text:lab});if(sty)x.setAttribute('style',sty);x.addEventListener('mousedown',ev=>ev.preventDefault());x.onclick=fn;return x;};
+  if(op.rm){b.append(el('div',{class:'st2',text:eLabel(op)+' 추가한 문단 · 삭제 예정 · 「수정 요청 저장」을 누르면 지워집니다'}));
+    b.append(grp('삭제',nb('삭제 취소','',()=>npSet(id,o=>{delete o.rm;},'삭제를 취소했습니다.'))));return b;}
+  b.append(el('div',{class:'st2',text:eLabel(op)+' 추가한 문단'+(NPE&&NPE.id===id?' · 글 쓰는 중 · Enter 또는 다른 곳을 누르면 확정, 비우고 마치면 삭제':'')}));
+  if(NPE&&NPE.id===id)b.append(grp('글자 서식',nb('B','굵게 (Ctrl+B)',()=>document.execCommand('bold',false,null),'','font-weight:700;min-width:30px'),nb('U','밑줄 (Ctrl+U)',()=>document.execCommand('underline',false,null),'','text-decoration:underline;min-width:30px')));
+  else b.append(grp('글',nb('✎ 직접 고치기','문서에서 두 번 눌러도 됩니다',()=>npEdit(id),'pri')));
+  const pg=stagePage(),g=el('div',{class:'seg'});
+  BLV.forEach(([c,tt])=>{const mk=lvlMark(pg,c);const x=nb((mk?mk+' ':'')+(c==='d-bn'?'참고':tt.replace('단계','')),tt,()=>npSet(id,o=>{o.cls=c;},'글머리 수준을 바꿨습니다.'),c===(op.cls||'d-b2')?'on':'');g.append(x);});
+  b.append(grp('글머리 수준',g));
+  const s=el('div',{class:'seg'});[['l','왼쪽'],['c','가운데'],['r','오른쪽'],['j','양쪽'],['d','배분']].forEach(([v,tt])=>s.append(nb(tt,'',()=>npSet(id,o=>{if(o.al===v)delete o.al;else o.al=v;},'정렬을 바꿨습니다.'),op.al===v?'on':'')));
+  b.append(grp('가로 정렬',s));
+  b.append(grp('한 줄 입력',nb(op.fit?'켜짐 · 끄기':'켜기','한 줄을 조금 넘는 글을 자간·장평을 줄여 한 줄에 맞춥니다',()=>npSet(id,o=>{o.fit=!o.fit;},'한 줄 입력을 바꿨습니다.'),op.fit?'pri':'')));
+  b.append(grp('삭제',nb('이 부분 삭제','Delete 키로도 지웁니다',()=>npRemove(id),'danger')));
+  return b;
+}
+function npEnd(save){
+  const N=NPE;if(!N)return;NPE=null;
+  const q=N.el;q.removeAttribute('contenteditable');q.classList.remove('txe');
+  q.querySelectorAll('strong').forEach(x=>{const b=document.createElement('b');b.append(...x.childNodes);x.replaceWith(b);});
+  const html=cleanHTML(q),txt=textOf(q),op=EDITS.els.find(o=>o.id===N.id);if(!op){render();return;}
+  if(!save&&op.html){render();return;}
+  if(!txt||!save){ /* 빈 채로(또는 처음 쓰다 Esc로) 마치면 그 문단을 뺀다. 이 문단 아래 추가한 문단은 이 문단 자리로 올린다 */
+    editDo(()=>{EDITS.els.forEach(o=>{if(o.afterNp===op.id){if(op.afterNp)o.afterNp=op.afterNp;else{delete o.afterNp;o.path=op.path;o.fps=op.fps;o.desc=op.desc;}}});EDITS.els=EDITS.els.filter(o=>o!==op);},'빈 문단을 삭제했습니다.');return;}
+  if(html===op.html){render();return;}
+  editDo(()=>{op.html=html;op.after=txt;},'문단을 적었습니다.');
+  /* 글을 적어 문단 크기가 바뀌었으니 요청 상자도 다시 맞춘다 */
+  if(draft&&draft.place==='np:'+N.id&&ESEL&&ESEL.kind==='np'&&ESEL.id===N.id)requestAnimationFrame(()=>edToDraft(null,true));
+}
+
 /* ---------- 본문 직접 고치기: 고른 문단·표 칸·소제목 글을 그 자리에서 고친다(편집 E번호, 원본에 굳힘) ----------
    Enter 또는 다른 곳을 누르면 저장, Esc는 취소. 굵게·밑줄·빈칸 표시 같은 안쪽 표기는 그대로 두고, 고친 빈칸(○○)은 빈칸 표시를 푼다 */
 let TXE=null;
@@ -1327,6 +1451,18 @@ function ownerOf(pg){
 function edToDraft(t,keep){
   const pg=stagePage(),cv=stageBox&&stageBox.querySelector('.cv');
   if(!pg||!cv||!ESEL||ESEL.kind==='page'){render();return;}
+  if(ESEL.kind==='np'){ /* 추가한 문단: 요청 상자도 그 문단 자리에 */
+    const id=ESEL.id,q=pg.querySelector('[data-np="'+id+'"]');if(!q){render();return;}
+    const cr0=cv.getBoundingClientRect(),s0=cr0.width/W,b0=toPage(q.getBoundingClientRect(),cr0,s0);
+    const r0={x:Math.max(0,Math.round(b0.x)),y:Math.max(0,Math.round(b0.y))};r0.w=Math.min(W-r0.x,Math.round(b0.r-b0.x));r0.h=Math.max(12,Math.min(PH(cur)-r0.y,Math.round(b0.b-b0.y)));
+    const auto0=textOf(q),place0='np:'+id;
+    const ow=items.find(x=>x.page===cur&&isOpen(x)&&(x.eds||[]).includes(id));
+    if(ow){if(editId!==ow.id)openForm(ow.id);if(draft){draft.place=place0;draft.box=r0;}render();return;}
+    const pend=keep||(PEND&&pendDiff().ch.some(o=>o.id===id))||(draft&&draft.place===place0);
+    if(draft&&!pend){revertPend();dropPendFigs(draft);if(editId){draft=null;editId=null;}}
+    if(draft){const old=draft.auto;draft.box=r0;draft.auto=auto0;draft.how='edit';draft.anc=null;draft.place=place0;if(!draft.current.trim()||draft.current===old)draft.current=auto0;render();}
+    else{openForm(null,r0,auto0,'edit',null);if(draft)draft.place=place0;}
+    return;}
   const place=ESEL.kind==='fig'?'f:'+ESEL.id:ESEL.kind+':'+JSON.stringify(ESEL.paths);
   /* 이미 저장한 요청(R01 등)의 그림·직접 수정을 누르면 그 요청을 연다: 조절과 요청 내용이 한 칸에 */
   const ow=ownerOf(pg);
@@ -1518,6 +1654,7 @@ function opText(op){
   if(op.t==='txt')return '글 고침 「'+cut(op.after||'',40)+'」';
   if(op.t==='lvl')return '글머리 수준 '+((BLV.find(b=>b[0]===op.from)||['','?'])[1])+' → '+((BLV.find(b=>b[0]===op.cls)||['','?'])[1]);
   if(op.t==='del')return op.before?'삭제 「'+cut(op.before,30)+'」':'삭제';
+  if(op.t==='np')return '문단 추가 「'+cut(op.after||'',40)+'」';
   if(op.t==='img')return '그림 넣기(폭 '+(op.w||60)+'% · '+(AL_T[op.al||'c'])+(op.cap?' · 설명 「'+op.cap+'」':'')+')';
   if(op.t==='cpw')return '그림 묶음 폭 '+op.w+'% (컴팩트)';
   if(op.t==='figx')return '그림 고침('+[op.w?'폭 '+op.w+'%':'',op.al?AL_T[op.al]:'',op.cap!=null?(op.cap?'설명 「'+op.cap+'」':'설명 지움'):''].filter(Boolean).join(' · ')+')';
@@ -1566,6 +1703,7 @@ function editBox(){
     if(S.kind==='cell')box.append(grp('삭제',el('button',{type:'button',class:'btn sm danger',onclick:()=>delSel('row')},'행 삭제'),el('button',{type:'button',class:'btn sm danger',onclick:()=>delSel('table')},'표 삭제')));
     else box.append(grp('삭제',el('button',{type:'button',class:'btn sm danger',title:'Delete 키로도 지웁니다',onclick:()=>delSel('el')},(els.length>1?'고른 '+els.length+'곳':S.head?'이 소제목':/^(FIGURE|IMG)$/.test(e0.tagName)?'이 그림':e0.tagName==='TABLE'?'이 표':'이 부분')+' 삭제')));
   }
+  if(S&&S.kind==='np'){const x=npBox(S.id);if(x)box.append(x);}
   const fo=figOp();
   if(fo)box.append(figControls(fo,id=>{ESEL=null;if(draft)draft.figs=draft.figs.filter(x=>x!==id);}));
   else if(S&&S.kind==='fig'&&S.baked){const x=figControlsX(S.id);if(x)box.append(x);}
@@ -1584,6 +1722,7 @@ function editsPrompt(bundle){
     else if(op.t==='fit')out.push(pre+' → '+(op.on?'data-fit 달기':'data-fit 지우기')+many);
     else if(op.t==='lvl')out.push(pre+' → <p class="'+op.from+'">를 class="'+op.cls+'"로'+many);
     else if(op.t==='txt')out.push(pre+many+'\n  바뀌기 전: '+op.before+'\n  → 그 요소 안쪽(innerHTML)을 이렇게: '+op.html);
+    else if(op.t==='np')out.push(pre+' → '+(op.afterNp?'추가한 문단 '+(EDITS.els.find(o=>o.id===op.afterNp)?eLabel(EDITS.els.find(o=>o.id===op.afterNp)):'')+' 바로 아래':'그 요소 바로 아래')+'에 <p class="'+(op.cls||'d-b2')+'"'+(op.al?' data-al="'+op.al+'"':'')+(op.fit?' data-fit':'')+' data-edit="'+op.id+'">'+(op.html||'')+'</p> 넣기 (data-edit는 터미널이 옮긴 것을 알아보는 표시)'+(op.paths?'':(op.path!=null?' (경로 '+op.path+')':'')));
     else if(op.t==='del')out.push(pre+' → 그 요소를 pages.html에서 지우기'+many+'\n  지울 글: '+(op.before||'(글 없음)'));
     else if(op.t==='figx')out.push(pre+' → pages.html의 <figure class="d-fig" data-edit="'+op.fid+'">에서 '+[op.w?'<img> style을 width:'+op.w+'%로':'',op.al?'data-al="'+op.al+'"':'',op.cap!=null?(op.cap?'<figcaption>'+op.cap+'</figcaption>':'<figcaption> 지우기'):''].filter(Boolean).join(' · '));
     else if(op.t==='cpw')out.push(pre+' → pages.html의 그 <div class="d-figrow">에 style="width:'+op.w+'%;margin-left:auto;margin-right:auto"'+many);
@@ -1601,7 +1740,20 @@ function openForm(id,box,auto,how,anc){
           :{box:box||null,auto:auto||'',how:how||'box',current:auto||'',change:'',reason:'',details:[],pri:'권장',note:'',imgs:[],anc:anc||null,figs:[]};
   selId=id;render();setTimeout(()=>{const f=$('fChange');if(f)f.focus({preventScroll:true});},0);
 }
-function closeForm(){draft=null;editId=null;render();}
+/* 편집 모드에서 요청을 「편집」으로 열면 그 요청이 담은 직접 수정 자리를 골라 오른쪽에 수정사항 칸을 띄운다 */
+function selFromItem(it){
+  if(pick!=='edit'||!it)return;
+  const ops=(it.eds||[]).map(id=>EDITS.els.find(o=>o.id===id)).filter(Boolean);
+  const np=ops.find(o=>o.t==='np');
+  if(np){ESEL={n:cur,kind:'np',id:np.id,paths:[]};render();return;}
+  const fg=(it.figs||[]).find(id=>EDITS.els.some(o=>o.id===id));
+  if(fg){ESEL={n:cur,kind:'fig',id:fg,paths:[]};render();return;}
+  const op=ops.find(o=>o.paths&&o.paths.length&&o.t!=='del');if(!op)return;
+  const pg=stagePage();if(!pg)return;const e=resolve(pg,op.paths[0],op.fps&&op.fps[0]);if(!e)return;
+  const cell=e.matches('td,th');ESEL={n:cur,kind:cell?'cell':'block',paths:op.paths.slice(),anchor:cell?op.paths[0]:undefined,head:e.classList.contains('d-h')||!!e.closest('.d-h')};render();
+}
+/* 요청 칸을 닫으면(취소 포함) 고른 곳도 풀어 위 「수정사항」 칸이 남지 않게 한다 */
+function closeForm(){if(TXE)endTextEdit(false);if(NPE)npEnd(true);draft=null;editId=null;ESEL=null;render();}
 /* 영역 드래그(또는 편집에서 고른 곳)를 그림(PNG)으로 복사: 요청 칸 「그림 복사」 단추, 또는 고른 글 없이 Ctrl+C.
    그 쪽 복제본과 문서 CSS를 SVG foreignObject에 담아 캔버스에 2배로 그린다(그림은 이미 data URI라 그대로 그려짐) */
 async function regionBlob(n,b,k){k=k||2;
@@ -1669,8 +1821,16 @@ async function saveForm(){
   d.figs=(d.figs||[]).filter(id=>EDITS.els.some(o=>o.id===id));
   const it=editId?items.find(x=>x.id===editId):null;
   /* 이 요청과 함께 저장할 직접 수정: 저장 전에 고친 것(그림 제외 — 그림은 figs) + 이 요청이 이미 갖고 있던 것 */
+  /* 삭제 예정으로 표시한 추가 문단은 저장하는 이 순간에 실제로 지운다 */
+  {const rms=EDITS.els.filter(o=>o.t==='np'&&o.rm);if(rms.length){rms.forEach(npReparent);EDITS.els=EDITS.els.filter(o=>!rms.includes(o));saveEdits();refreshDoc();}}
   const pd=PEND&&PEND.d===d?pendDiff():{ch:[],gone:[]};
   const eds=[...new Set(((it&&it.eds)||[]).concat(pd.ch.filter(o=>o.t!=='img').map(o=>o.id)))].filter(id=>EDITS.els.some(o=>o.id===id));
+  /* 저장한 요청에서 추가한 문단을 지우고 저장: 그 요청에 남은 직접 수정·그림이 없으면 요청 자체를 지운다(추가를 취소한 것) */
+  if(it&&!eds.length&&!d.figs.length&&pd.gone.some(o=>o.t==='np'&&(it.eds||[]).includes(o.id))){
+    PEND=null;try{sessionStorage.removeItem(PKEY);}catch(e){}saveEdits();
+    draft=null;editId=null;if(selId===it.id)selId=null;ESEL=null;await delItem(it.id);toast(label(it)+': 추가한 부분을 지우고 요청도 삭제했습니다.');render();return;}
+  /* 남은 것이 있으면 지운 문단 자리는 줄로 줄인다 */
+  if(it&&pd.gone.some(o=>o.t==='np'&&(it.eds||[]).includes(o.id))&&d.box)d.box=Object.assign({},d.box,{h:0});
   /* 「이렇게 바꿔 주세요」를 비웠어도 직접 수정이 있으면 그것을 적어 저장한다(필수 해제) */
   if(!d.change.trim()&&(d.figs.length||eds.length||pd.gone.length)){
     const fx=d.figs.length?ancText(d.anc)+'에 그림('+d.figs.map(id=>eLabel(EDITS.els.find(o=>o.id===id))).join(', ')+')을 넣었습니다. ':'';
@@ -1727,7 +1887,7 @@ function card(it,thumb){
     a.append(el('button',{type:'button',class:'btn sm ghost',onclick:()=>patchItem(it.id,{status:'요청',doneAt:''}).then(()=>toast(label(it)+' 완료를 취소했습니다.'))},'완료 취소'));
   }else{
     a.append(el('button',{type:'button',class:'btn sm done',onclick:()=>patchItem(it.id,{status:'수정완료',doneAt:new Date().toISOString()}).then(()=>toast(label(it)+' 완료 처리했습니다.'))},'완료'));
-    a.append(el('button',{type:'button',class:'btn sm',onclick:()=>{if(view!=='doc')switchView('doc');go(it.page,sheetOf(it.box,it.page));openForm(it.id);}},'편집'));
+    a.append(el('button',{type:'button',class:'btn sm',onclick:()=>{if(view!=='doc')switchView('doc');go(it.page,sheetOf(it.box,it.page));openForm(it.id);selFromItem(it);}},'편집'));
   }
   a.append(el('button',{type:'button',class:'btn sm ghost',onclick:()=>copyText(toPrompt([it]),c.querySelector('.cpy'))},'지시문 복사'));
   a.append(el('button',{type:'button',class:'btn sm ghost danger',title:'잘못 적은 요청만 지우세요. 처리한 요청은 「완료」를 누르세요.',onclick:()=>{confirmDel=it.id;render();}},'삭제'));
@@ -1744,6 +1904,13 @@ function renderPanel(){
   const edSel=ESEL&&ESEL.n===cur&&ESEL.kind!=='page';
   if(pick==='edit'&&(edSel||draft||!cur)){const b=editBox();if(draft&&cur)b.append(formBox(true));p.append(b);if(draft&&!cur)p.append(formBox());}
   else if(draft)p.append(formBox());
+  /* 이 쪽에서 지운 부분: 실수로 지워도 여기서 바로 되살린다(지운 부분은 문서에 보이지 않아 고를 수 없으므로) */
+  if(cur){const pk=keyOf(LIB[cur-1]),dels=EDITS.els.filter(o=>o.t==='del'&&o.page===pk);
+    if(dels.length){const b=el('div',{class:'box'},el('h3',{text:'이 쪽에서 지운 부분 '+dels.length}));
+      dels.forEach(op=>b.append(el('div',{class:'row',style:'justify-content:space-between;gap:8px;margin-top:6px'},
+        el('span',{class:'coord',text:eLabel(op)+' '+(op.desc||'')+(op.before?' 「'+cut(op.before,40)+'」':'')}),
+        el('button',{type:'button',class:'btn sm',onclick:()=>undoDel(op)},'되살리기'))));
+      p.append(b);}}
   const all=items.filter(x=>x.page===cur),doneN=all.filter(x=>x.status==='수정완료').length;
   /* 고치는 중인 요청은 위 칸이 대신하므로 카드를 겹쳐 보이지 않는다 */
   const list=all.filter(visible).filter(x=>!(draft&&x.id===editId)).sort(sortItems);
@@ -1879,6 +2046,11 @@ function zoomStep(d){
   if(nx==null)return;UI.z=nx;applyUI();saveUI();
 }
 $('zIn').onclick=()=>zoomStep(1);$('zOut').onclick=()=>zoomStep(-1);
+/* 편집 모드: 쪽 바깥(회색 여백)을 누르면 고른 것을 푼다. 오른쪽 「수정사항」 칸도 함께 닫힌다 */
+document.querySelector('#vDoc .stagewrap').addEventListener('click',e=>{
+  if(pick!=='edit'||!ESEL||e.target.closest('.stagebar,.page,.npadd,button'))return;
+  if(TXE)endTextEdit(true);if(NPE)npEnd(true);ESEL=null;render();});
+$('undoBtn').onclick=()=>undoStep(true);$('redoBtn').onclick=()=>undoStep(false);
 $('zFit').onclick=()=>{UI.z=0;applyUI();saveUI();};
 $('zPage').onclick=()=>{UI.z=UI.z==='page'?0:'page';applyUI();saveUI();if(UI.z==='page'){const wr=document.querySelector('#vDoc .stagewrap');if(wr)wr.scrollIntoView({block:'start'});}};
 addEventListener('resize',()=>{if(UI.z==='page')applyUI();});
@@ -1970,7 +2142,7 @@ $('expBtn').onclick=async ev=>{
     doc:CFG.docLabel,layout:layText(),design:designIds(),pages:NPG(),exported:d.toISOString(),count:list.length,editCount:ne,images:nImg,
     prompt:[list.length?toPrompt(list,true):'',ne?editsPrompt(true):''].filter(Boolean).join('\n\n'),
     edits:savedEls().map(op=>({id:op.id,name:eLabel(op),t:op.t,page:titleOfKey(op.page),desc:op.desc||'',text:opText(op),paths:op.paths||(op.path!=null?[op.path]:[]),
-      al:op.al||'',va:op.va||'',on:op.t==='fit'?!!op.on:undefined,where:op.where,w:op.w,cap:op.cap,how:op.t==='img'?(HOW_LABEL[op.how]||'그림'):undefined,src:op.t==='img'?op.src:undefined,before:op.t==='txt'||op.t==='del'?op.before:undefined,html:op.t==='txt'?op.html:undefined,cls:op.t==='lvl'?op.cls:undefined,from:op.t==='lvl'?op.from:undefined,stale:STALE.has(op.id)||undefined})),
+      al:op.al||'',va:op.va||'',on:op.t==='fit'?!!op.on:undefined,where:op.where,w:op.w,cap:op.cap,how:op.t==='img'?(HOW_LABEL[op.how]||'그림'):undefined,src:op.t==='img'?op.src:undefined,before:op.t==='txt'||op.t==='del'?op.before:undefined,html:op.t==='txt'||op.t==='np'?op.html:undefined,cls:op.t==='lvl'?op.cls:undefined,from:op.t==='lvl'?op.from:undefined,stale:STALE.has(op.id)||undefined})),
     pagesAdded:EDITS.pages.filter(op=>!EDITS.del.includes(op.id)).map(op=>({id:op.id,title:op.title,blueprint:op.bp,label:op.label,after:titleOfKey(op.after)})),
     pagesDeleted:EDITS.del.filter(k=>!ADDED.has(k)).map(titleOfKey),
     requests:list.map(it=>({id:it.id,label:label(it),page:pageName(it.page,sheetOf(it.box,it.page)),pageTitle:TITLE(it.page),status:it.status,pri:it.pri||'권장',
@@ -2008,10 +2180,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);
   /* 편집 모드에서 문단·소제목·상자·그림을 고른 채 Delete: 그 부분 지우기(표 칸은 행·표를 골라야 해서 단추로만) */
   else if(e.key==='Delete'&&pick==='edit'&&ESEL&&ESEL.n===cur&&ESEL.kind==='block'&&!delOpOf()){e.preventDefault();delSel('el');}
+  else if(e.key==='Delete'&&pick==='edit'&&ESEL&&ESEL.n===cur&&ESEL.kind==='np'){e.preventDefault();npRemove(ESEL.id);}
   else if(e.key==='Delete'&&pick==='edit'&&ESEL&&ESEL.n===cur&&ESEL.kind==='fig'&&ESEL.baked&&ESEL.paths.length){e.preventDefault();delSel('el');ESEL=null;render();}
   /* 편집 모드에서 글 고치기를 Enter로 마친 뒤 한 번 더 Enter: 「수정 요청 저장」(단추에 초점이 있으면 단추 자체 동작에 맡김) */
   else if(e.key==='Enter'&&pick==='edit'&&draft&&!TXE&&!(t&&t.tagName==='BUTTON')&&!e.isComposing){e.preventDefault();saveForm();}
-  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&CPT_UNDO){e.preventDefault();compactUndo();}
+  else if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.code==='KeyZ'&&!e.shiftKey){e.preventDefault();undoStep(true);}
+  else if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.code==='KeyY'||(e.code==='KeyZ'&&e.shiftKey))){e.preventDefault();undoStep(false);}
   else if(e.key==='Escape'){if(draft)closeForm();else if(ESEL){ESEL=null;render();}else if(selId){selId=null;render();}}
 });
 /* 시작: 추가한 쪽 만들기 → 구성 → 이미 원본에 옮겨진 편집 지우기 → 편집 적용 → 한 줄 입력 → 빈칸·분량 */
