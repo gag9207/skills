@@ -95,8 +95,6 @@ body.sizing{cursor:col-resize;user-select:none}
 .ov.pass .bx{pointer-events:none;background:transparent}
 .ov.pass .bx b{pointer-events:auto;cursor:pointer}
 .draft{position:absolute;border:2px dashed var(--sel);background:color-mix(in srgb,var(--sel) 12%,transparent);pointer-events:none}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim);margin-top:8px;justify-content:center}
-.legend i{display:inline-block;width:12px;height:10px;border:2px solid;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .panel{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-width:0}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
 .box h3{margin:0 0 8px;font-size:15px}
@@ -164,6 +162,10 @@ body.sizing{cursor:col-resize;user-select:none}
 #lib{display:none}
 /* 문서 공통 조판(템플릿이 바꿀 수 있음): 어절 단위 줄바꿈, 너무 긴 낱말만 쪼갬 */
 .page{word-break:keep-all;overflow-wrap:break-word;line-break:strict}
+/* 직접 고치기의 글자 서식: 밑줄(u)은 글자와 살짝 띄운 얇은 선, 글자색은 d-c-* 클래스(템플릿 doc.css가 바꿀 수 있음) */
+.page u{text-decoration-thickness:1px;text-underline-offset:3px}
+.page .d-c-red{color:#e00000}
+.page .d-c-blue{color:var(--blue,#03689D)}
 /*{{CSS_DOC}}*/
 /* ===== 서식 디자인(표지·개요·글머리표·표): build.ps1이 designs/ 폴더의 CSS를 넣는다. 개요·글머리표·표는 쪽의 data-d-heading/bullet/table 값으로 골라진다 ===== */
 /*{{CSS_DESIGNS}}*/
@@ -311,14 +313,6 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
         </div>
       </div>
       <div id="stageHost"></div>
-      <div class="legend">
-        <span><i style="border-color:var(--must)"></i>수정 요청</span>
-        <span><i style="border-color:var(--claude)"></i>Claude 제안</span>
-        <span><i style="border-color:var(--ok);border-style:dashed"></i>수정 완료</span>
-        <span><i style="border-color:var(--sel)"></i>선택한 영역</span>
-        <span><i style="border-color:#ca8a04"></i>채워야 할 빈칸(○○)</span>
-        <span>← → 쪽 이동 · Esc 취소</span>
-      </div>
     </div>
     <div class="split" id="spR" role="separator" aria-orientation="vertical" aria-label="오른쪽 칸 폭 조절" tabindex="0" title="끌어서 오른쪽 칸 폭 조절 · 두 번 누르면 처음 폭"></div>
     <aside class="panel" id="panel" aria-label="수정 요청"></aside>
@@ -605,7 +599,7 @@ function pruneEls(){
     /* 글 고침: 원본의 그 자리 글이 이미 고친 글과 같으면 옮겨진 것 */
     /* 원본 구조가 바뀌어 경로가 어긋났으면 고치기 전 글 전체로 찾는다(지문은 앞 24자뿐이라 뒤만 고친 글을 못 가른다).
        고치기 전 글이 쪽에 그대로 있으면 아직 안 옮긴 것. 없으면 옮겼거나, 그 뒤 원본에서 다시 고쳐 써서(뒤 편집이 덮음) 더는 적용할 곳이 없다 */
-    if(op.t==='txt'){const x=resolve(p,op.paths[0]);if(x&&textOf(x)===op.after)return false;
+    if(op.t==='txt'){const x=resolve(p,op.paths[0]);if(x&&textOf(x)===op.after&&(op.html0==null||op.html===op.html0||cleanHTML(x)===op.html))return false; /* 서식만 바꾼 편집은 원본 서식까지 같아야 옮겨진 것 */
       const fp=op.fps&&op.fps[0];if(!fp||op.before==null)return true;
       const b=String(op.before).trim();
       return [...p.querySelectorAll(fp.split(':')[0])].some(y=>!y.closest('[data-ins]')&&(textOf(y).trim()===b||y.innerHTML.trim()===b));}
@@ -1233,10 +1227,11 @@ function startTextEdit(){
   if(!pg||!ESEL||ESEL.n!==cur||(ESEL.kind!=='cell'&&ESEL.kind!=='block')||els.length!==1){toast('글을 고칠 문단이나 표 칸 하나를 고르세요.');return;}
   const e=txTarget(els[0]),path=pathOf(e,pg);if(path==null)return;
   e.querySelectorAll('.tbd').forEach(t=>t.dataset.tbd0=t.textContent);
-  TXE={el:e,path,fp:fpOf(e),n:cur,before:textOf(e),desc:descOf(els,pg)};
+  TXE={el:e,path,fp:fpOf(e),n:cur,before:textOf(e),html0:cleanHTML(e),desc:descOf(els,pg)};
   e.setAttribute('contenteditable','true');e.setAttribute('spellcheck','false');e.classList.add('txe');e.focus();
   const r=document.createRange();r.selectNodeContents(e);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
-  e.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();endTextEdit(true);if((ev.ctrlKey||ev.metaKey)&&draft)saveForm();}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();endTextEdit(false);}});
+  e.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&(ev.code==='KeyB'||ev.code==='KeyU')){ev.preventDefault();ev.stopPropagation();txFmt(ev.code==='KeyB'?'bold':'underline');return;}
+    if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();endTextEdit(true);if((ev.ctrlKey||ev.metaKey)&&draft)saveForm();}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();endTextEdit(false);}});
   /* 오른쪽 칸 단추(「수정 요청 저장」 등)를 누르다 글 고치기가 끝나면, 화면을 다시 그리느라 그 단추 누름이 사라진다.
      그래서 그때는 단추 누름(click)이 시작될 때 글을 확정하고, 단추 동작은 그대로 이어지게 한다 */
   e.addEventListener('blur',ev=>{const to=ev.relatedTarget,T=TXE;
@@ -1244,6 +1239,20 @@ function startTextEdit(){
     endTextEdit(true);});
   e.addEventListener('paste',ev=>{const tx=ev.clipboardData&&ev.clipboardData.getData('text/plain');if(tx){ev.preventDefault();ev.stopPropagation();document.execCommand('insertText',false,tx.replace(/\s+/g,' '));}});
   renderPanel();fitAll($('panel'));
+}
+/* 글 고치는 중 서식: 굵게(b)·밑줄(u)은 브라우저 명령, 글자색은 font를 d-c-* 클래스 span으로 바꾼다. 「기본」은 고른 곳에 걸친 색을 푼다 */
+const TXCOL=[['','기본','#222'],['d-c-red','빨강','#e00000'],['d-c-blue','파랑','#03689D']];
+function txFmt(cmd,cls){
+  if(!TXE)return;const e=TXE.el;e.focus();
+  try{document.execCommand('styleWithCSS',false,false);}catch(_){}
+  if(cmd==='bold'||cmd==='underline'){document.execCommand(cmd,false,null);
+    e.querySelectorAll('strong').forEach(x=>{const b=document.createElement('b');b.append(...x.childNodes);x.replaceWith(b);});return;}
+  const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed){toast('색을 바꿀 글자를 먼저 드래그하세요.');return;}
+  const COLS=TXCOL.filter(c=>c[0]).map(c=>c[0]);
+  if(!cls){e.querySelectorAll(COLS.map(c=>'.'+c).join(',')).forEach(x=>{if(sel.containsNode(x,true))x.replaceWith(...x.childNodes);});return;}
+  document.execCommand('foreColor',false,'#010203');
+  e.querySelectorAll('font[color]').forEach(x=>{const sp=document.createElement('span');sp.className=cls;sp.append(...x.childNodes);
+    sp.querySelectorAll(COLS.map(c=>'.'+c).join(',')).forEach(y=>y.replaceWith(...y.childNodes));x.replaceWith(sp);});
 }
 /* 고친 요소의 안쪽 표기를 정리한다: 터미널이 붙인 것(넣은 그림, 한 줄 입력 감싸개, 선택 표시)과 브라우저가 붙인 style·font를 걷어 낸다 */
 function cleanHTML(e){
@@ -1260,17 +1269,17 @@ function cleanHTML(e){
 function endTextEdit(save){
   const T0=TXE;if(!T0)return;TXE=null;
   const e=T0.el;e.removeAttribute('contenteditable');e.classList.remove('txe');
-  const after=textOf(e);
-  if(!save||after===T0.before){render();if(save===false)toast('글 고치기를 취소했습니다.');return;}
-  const html=cleanHTML(e),pk=keyOf(LIB[T0.n-1]),nfp=fpOf(e);
+  const after=textOf(e),html=cleanHTML(e);
+  if(!save||(after===T0.before&&html===T0.html0)){render();if(save===false)toast('글 고치기를 취소했습니다.');return;}
+  const pk=keyOf(LIB[T0.n-1]),nfp=fpOf(e);
   editDo(()=>{
     let op=EDITS.els.find(o=>o.t==='txt'&&o.page===pk&&o.paths[0]===T0.path);
-    if(!op){op=newOp({t:'txt',paths:[T0.path],fps:[T0.fp],before:T0.before,desc:T0.desc});EDITS.els.push(op);}
+    if(!op){op=newOp({t:'txt',paths:[T0.path],fps:[T0.fp],before:T0.before,html0:T0.html0,desc:T0.desc});EDITS.els.push(op);}
     op.html=html;op.after=after;
     /* 이 글 고침 뒤에 기록된 같은 자리 편집(정렬 등)은 고친 글로 자리를 찾으므로 지문을 새 글에 맞춘다 */
     const at=EDITS.els.indexOf(op);
     EDITS.els.forEach((o,k)=>{if(k>at&&o.page===pk&&o.paths&&o.fps)o.paths.forEach((pa,i)=>{if(pa===T0.path&&o.fps[i]===T0.fp)o.fps[i]=nfp;});});
-    if(op.after===op.before)EDITS.els=EDITS.els.filter(o=>o!==op); /* 처음 글로 돌아왔으면 편집을 지운다 */
+    if(op.after===op.before&&(op.html0==null||op.html===op.html0))EDITS.els=EDITS.els.filter(o=>o!==op); /* 처음 글·서식으로 돌아왔으면 편집을 지운다 */
   },'글을 고쳤습니다.');
   if(draft){if(draft.current===T0.before)draft.current=after;if(draft.auto===T0.before)draft.auto=after;render();}
 }
@@ -1524,7 +1533,11 @@ function editBox(){
   else if(S&&(S.kind==='cell'||S.kind==='block')&&els.length){
     const e0=els[0];
     /* 본문 직접 고치기 */
-    if(TXE&&TXE.n===cur)box.append(el('div',{class:'st2',text:'글 고치는 중 · Enter 또는 다른 곳을 누르면 글 확정, 한 번 더 Enter면 수정 요청 저장, Esc는 취소'}));
+    if(TXE&&TXE.n===cur){box.append(el('div',{class:'st2',text:'글 고치는 중 · Enter 또는 다른 곳을 누르면 글 확정, 한 번 더 Enter면 수정 요청 저장, Esc는 취소'}));
+      /* 단추를 눌러도 글 고치기 칸의 초점·선택이 풀리지 않게 mousedown을 막는다 */
+      const fb=(lab,tip,fn,sty)=>{const b=el('button',{type:'button',class:'btn sm',title:tip,text:lab});if(sty)b.setAttribute('style',sty);b.addEventListener('mousedown',ev=>ev.preventDefault());b.onclick=fn;return b;};
+      box.append(grp('글자 서식',fb('B','굵게 (Ctrl+B)',()=>txFmt('bold'),'font-weight:700;min-width:30px'),fb('U','밑줄 (Ctrl+U)',()=>txFmt('underline'),'text-decoration:underline;min-width:30px'),
+        ...TXCOL.map(([c,lab,hex])=>fb(lab,'고른 글자를 '+lab+(c?'색으로':' 색(검정)으로'),()=>txFmt('color',c),'color:'+hex+';font-weight:700'))));}
     else if(els.length===1){const to=txOpOf();
       box.append(grp('글',el('button',{type:'button',class:'btn sm pri',title:'문서에서 두 번 눌러도 됩니다',onclick:startTextEdit},'✎ 직접 고치기'),
         to?el('button',{type:'button',class:'btn sm ghost',onclick:()=>editDo(()=>{EDITS.els=EDITS.els.filter(o=>o!==to);},'고친 글을 처음대로 되돌렸습니다.')},'처음 글로'):null));}
@@ -1777,7 +1790,7 @@ const SAMPLE={
     return h(1,'추진 배경')+h(2,'현황')+h(3,'주요 내용')+h(4,'세부 사항');},
   bullet:()=>'<p class="d-b1">핵심 내용을 한 문장으로 적습니다. 글이 길어져 줄이 바뀌면 둘째 줄은 내용 첫 글자에 맞춰 들어갑니다.</p><p class="d-b2">세부 내용을 적습니다.</p><p class="d-b3">근거나 예시를 적습니다.</p><p class="d-b4">더 작은 단위의 설명을 적습니다.</p><p class="d-bn">참고 사항이나 출처를 적습니다.</p>',
   table:()=>'<table class="d-t"><colgroup><col style="width:130px"><col><col style="width:130px"></colgroup><tr><th>구분</th><th>주요 내용</th><th>비고</th></tr><tr><td data-al="c">준비</td><td>추진 계획 수립과 예산 확보</td><td data-al="c">1분기</td></tr><tr><td data-al="c">시행</td><td>시범 운영 후 전체 확대</td><td data-al="c">2~3분기</td></tr><tr><td data-al="c">점검</td><td>성과 분석과 결과 보고</td><td data-al="c">4분기</td></tr></table>',
-  box:()=>'<p class="d-b2">본문 문단이 이렇게 이어지다가, 아래에 참고할 규정을 상자로 붙입니다.</p><div class="d-refbox"><div class="hd">※ 관련 규정 <span>(○○ 내부 관리계획)</span></div><p>첫째 규정 내용을 적습니다. 길어지면 둘째 줄이 글머리 뒤에 맞춰 들어갑니다.</p><p>둘째 규정 내용을 적습니다.</p></div>'
+  box:()=>'<p class="d-b2">본문 문단이 이렇게 이어지다가, 아래에 참고할 규정을 상자로 붙입니다.</p><div class="d-refbox"><div class="hd">관련 규정 <span>(○○ 내부 관리계획)</span></div><p>첫째 규정 내용을 적습니다. 길어지면 둘째 줄이 글머리 뒤에 맞춰 들어갑니다.</p><p>둘째 규정 내용을 적습니다.</p></div>'
 };
 /* 견본에서 잘라 보여 줄 범위 [x,y,w,h] (A4 px) — 카드가 작아도 글자가 보이게 왼쪽 위를 크게 */
 const SAMPLE_R={heading:[66,50,470,270],bullet:[66,45,560,250],table:[66,45,560,190],box:[66,45,560,200]};

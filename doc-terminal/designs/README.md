@@ -29,7 +29,7 @@ designs/
    | 개요 | `<div class="d-h l1~l4"><b class="n" data-hnum="1~4"></b><span class="t">제목</span></div>` |
    | 글머리표 | `<p class="d-b1~d-b4">`, 참고 `<p class="d-bn">` (기호는 `::before`) |
    | 표 | `<table class="d-t">` 안 `th`·`td` (`caption` 선택) |
-   | 참고 상자 | `<div class="d-refbox"><div class="hd">※ 관련 규정 <span>(출처)</span></div><p>규정 1</p><p>규정 2</p></div>` (`p`마다 「-」가 붙음) |
+   | 참고 상자 | `<div class="d-refbox"><div class="hd">관련 규정 <span>(출처)</span></div><p>규정 1</p><p>규정 2</p></div>` (`p`마다 「-」가 붙음) |
    | 표지 | `<section class="page" data-sec="cover" data-cover="id">` — `id.html`에 견본 쪽을 함께 둔다 |
 4. 다시 빌드하면 터미널에 나타난다. 프로젝트 하나에만 쓸 디자인은 그 프로젝트의 `원본/designs/<종류>/`에 두면 된다(같은 이름이면 이쪽이 이김).
 
