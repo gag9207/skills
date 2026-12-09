@@ -1,0 +1,13 @@
+/* 참고 상자 「회색파랑이」 — 회색파랑이 HWPX 양식의 두 상자와 같은 모양. HWPX로도 같은 상자로 나간다
+   머리줄(.hd)이 있으면 제목 상자: 회색 제목 칸이 위 테두리에 걸쳐 얹힘, 얇은 실선
+   머리줄이 없으면 일반 상자: 점선 테두리, 옅은 하늘색 바탕
+@label 회색파랑이
+@hint 머리줄 있으면 제목 상자 · 없으면 점선 상자 (HWPX 양식과 같음)
+@order 1
+*/
+.d-refbox{position:relative;margin:8px 0;padding:8px 14px 9px;border:1px dashed #000;background:#E4FBFF;font:14.7px/1.6 var(--jungo);text-align:left;word-break:keep-all}
+.d-refbox:has(> .hd){margin:26px 0 8px;padding:24px 14px 9px;border:1px solid #000;background:none}
+.d-refbox .hd{position:absolute;top:-16px;left:4.6%;width:72%;box-sizing:border-box;padding:3px 12px;background:#D9D9D9;font-weight:bold;line-height:1.5}
+.d-refbox .hd span{font-weight:normal}
+.d-refbox p{margin:0;padding-left:12px;text-indent:-12px;text-align:left}
+.d-refbox p::before{content:"- "}

@@ -1,0 +1,85 @@
+<!-- ===== 「회색파랑이」 보고서 쪽들. section 하나가 A4 한 쪽(794×1123px). 모르는 값은 <span class="tbd">○○</span>
+     data-title: 쪽 이름(요청·목차 연결에 쓰임, 겹치지 않게) / data-sec: cover · blank · toc · divider · body · end / data-cover: 표지 후보(A=1안, B=2안)
+     정식 보고서 = 표지 + 빈 쪽 + 목차 + 간지 + 본문 + 끝 쪽 / 약식 보고서 = 본문만, 첫 쪽 머리표(data-only="brief")에 제목
+     터미널이 채우는 곳: [data-pno] 쪽 번호 · [data-hnum] 소제목 번호 · [data-cnum] 간지 로마숫자 · [data-toc-to="쪽 이름"] 목차 쪽수
+     서식 디자인(designs/)이 모양을 정하는 표기: 소제목 .d-h.l1~l4 · 글머리표 p.d-b1~d-b4·d-bn · 표 table.d-t · 표지 data-cover
+     터미널 「편집」이 다는 속성: data-al·data-va(정렬) · data-fit(한 줄 입력) · <figure class="d-fig" data-edit>(넣은 그림)
+     그림은 img/ 폴더 파일 이름으로 {{logo_big}}처럼 쓴다(build.ps1이 data URI로 바꿈)
+     아래 COVERS 자리: 여기 없는 표지 디자인(designs/cover/*.html)을 build가 견본 그대로 끼워 넣는다 ===== -->
+<!--{{COVERS}}-->
+<section class="page" data-title="빈 쪽" data-sec="blank">
+  <p class="d-blank">빈 페이지</p>
+  <div class="d-pno" data-pno></div>
+</section>
+
+<section class="page" data-title="목차" data-sec="toc">
+  <div class="d-toc-bar"><img src="{{tocbar}}" alt=""><span><b>목</b><b>차</b></span></div>
+  <div class="d-toc">
+    <div class="c"><b>Ⅰ</b><span>추진 개요</span><i class="dots"></i><span class="pg" data-toc-to="간지 Ⅰ"></span></div>
+    <div class="s"><span>1. 개요</span><i class="dots"></i><span class="pg" data-toc-to="본문 1"></span></div>
+    <div class="s"><span>2. 추진 계획</span><i class="dots"></i><span class="pg" data-toc-to="본문 2"></span></div>
+  </div>
+  <div class="d-pno" data-pno></div>
+</section>
+
+<section class="page" data-title="간지 Ⅰ" data-sec="divider">
+  <div class="d-dv-who"><img src="{{logo_sm}}" alt=""><span>한국환경공단<br>화학물질관리처<br>화학시설지원부</span></div>
+  <div class="d-dv-num" data-cnum>Ⅰ</div>
+  <div class="d-dv-line"></div>
+  <div class="d-dv-ttl">추진 개요</div>
+  <div class="d-pno" data-pno></div>
+</section>
+
+<section class="page" data-title="본문 1" data-sec="body">
+  <table class="d-rh" data-only="brief">
+    <colgroup><col style="width:117px"><col style="width:519px"></colgroup>
+    <tr class="r0"><td class="l"><img src="{{slogan}}" alt=""></td><td class="t"><span class="tbd">○○○○</span> 추진계획</td></tr>
+    <tr class="r1"><td class="l">담당부서 (보고일시)</td><td>화학물질관리처 화학시설지원부<span class="d-red">(2026.<span class="tbd">○</span>.<span class="tbd">○</span>.)</span></td></tr>
+  </table>
+  <div class="d-h l1"><b class="n" data-hnum="1"></b><span class="t">개    요</span></div>
+  <div class="d-h l2"><b class="n" data-hnum="2"></b><span class="t">배    경</span></div>
+  <div class="d-ov">
+    <p>이 보고서가 다루는 사업을 한두 문장으로 요약합니다. <u><b>핵심어는 굵게 밑줄</b></u>을 그어 강조합니다. 관련 규모: <span class="tbd">○○종</span></p>
+    <p><b>(기능)</b> 사업으로 갖추게 되는 기능이나 달라지는 점을 적습니다.</p>
+  </div>
+  <div class="d-h l3"><b class="n" data-hnum="3"></b><span class="t">현    황</span></div>
+  <p class="d-b2">핵심 내용을 한 문장으로 적습니다. 글이 길어져 줄이 바뀌면 둘째 줄은 내용 첫 글자에 맞춰 들어갑니다.</p>
+  <p class="d-b3">세부 내용을 적습니다. 관련 수치: <span class="tbd">○○건</span></p>
+  <p class="d-b4">근거나 예시, 더 작은 단위의 설명을 적습니다.</p>
+  <p class="d-bn">참고 사항이나 출처를 적습니다.</p>
+  <div class="d-em">
+    <div class="tab">강조 내용 제목</div>
+    <div class="bd">보고받는 사람이 꼭 기억해야 할 내용이나 결정이 필요한 사항을 적습니다.</div>
+  </div>
+  <div class="d-pno" data-pno></div>
+</section>
+
+<section class="page" data-title="본문 2" data-sec="body">
+  <div class="d-h l1"><b class="n" data-hnum="1"></b><span class="t">추진 계획</span></div>
+  <div class="d-h l2"><b class="n" data-hnum="2"></b><span class="t">추진 일정</span></div>
+  <table class="d-tl">
+    <colgroup><col style="width:17px"><col style="width:63px"><col style="width:380px"><col style="width:182px"></colgroup>
+    <tr><th></th><th>일시</th><th>주요내용</th><th>사유 및 근거</th></tr>
+    <tr><td class="k"></td><td class="d">’26.<span class="tbd">○</span>월</td><td>준비 단계에서 할 일을 적습니다.</td><td></td></tr>
+    <tr><td class="k"></td><td class="d">’26.<span class="tbd">○</span>월</td><td>시범 운영 내용을 적습니다.</td><td></td></tr>
+    <tr><td class="k"></td><td class="d">’26.<span class="tbd">○</span>월</td><td>확대 적용 내용을 적습니다.</td><td></td></tr>
+    <tr><td class="k"></td><td class="d">’26.<span class="tbd">○</span>월</td><td>결과 점검과 보고 내용을 적습니다.</td><td></td></tr>
+  </table>
+  <div class="d-h l2"><b class="n" data-hnum="2"></b><span class="t">역할 분담</span></div>
+  <table class="d-t">
+    <colgroup><col style="width:120px"><col><col style="width:130px"></colgroup>
+    <tr><th>구분</th><th>주요 역할</th><th>비고</th></tr>
+    <tr><td data-al="c">주관 부서</td><td>사업 총괄, 일정 관리, 결과 보고를 맡습니다.</td><td data-al="c"><span class="tbd">○○과</span></td></tr>
+    <tr><td data-al="c">협조 부서</td><td>자료 제공과 현장 점검을 지원합니다.</td><td data-al="c"><span class="tbd">○○과</span></td></tr>
+  </table>
+  <div class="d-h l2"><b class="n" data-hnum="2"></b><span class="t">향후 조치</span></div>
+  <p class="d-b2">다음 단계에서 할 일을 적습니다.</p>
+  <p class="d-b3">담당과 기한을 함께 적습니다: <span class="tbd">○○과</span>, <span class="tbd">○월</span></p>
+  <p class="d-b3" data-fit>한 줄 입력 예시: 한 줄을 조금 넘는 문장은 자간을 줄여 한 줄에 넣고 끝을 맞춥니다.</p>
+  <div class="d-pno" data-pno></div>
+</section>
+
+<section class="page" data-title="끝 쪽" data-sec="end">
+  <img class="d-end" src="{{ci}}" alt="">
+  <div class="d-pno" data-pno></div>
+</section>

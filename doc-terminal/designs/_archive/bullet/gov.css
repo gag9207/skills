@@ -1,0 +1,17 @@
+/* 문단 글머리표 「공문서형」 — 정부 보고서에서 흔히 쓰는 □ ○ - · 순서
+@label 공문서형
+@hint □ → ○ → - → ·, 참고 ※
+@order 2
+*/
+.d-b1,.d-b2,.d-b3,.d-b4,.d-bn{position:relative;text-align:justify}
+.d-b1{padding-left:28px}
+.d-b2{padding-left:48px}
+.d-b3{padding-left:64px}
+.d-b4{padding-left:84px}
+.d-bn{padding-left:80px}
+.d-b1::before,.d-b2::before,.d-b3::before,.d-b4::before,.d-bn::before{position:absolute;top:0;font-family:var(--malgun)}
+.d-b1::before{content:"□";left:0}
+.d-b2::before{content:"○";left:20px}
+.d-b3::before{content:"-";left:40px}
+.d-b4::before{content:"·";left:62px;font-weight:700}
+.d-bn::before{content:"※";left:56px}
