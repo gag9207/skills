@@ -13,7 +13,7 @@ description: 한글 보고서(공문·추진계획·보고자료 등 A4 문서)�
 doc-terminal/
 ├── assets/term.html              터미널 UI (문서와 무관한 공통 틀). 자리표시자 {{TERM_TITLE}} /*{{CSS_DOC}}*/ /*{{CSS_DESIGNS}}*/
 │                                 /*{{DESIGNS}}*/null <!--{{PAGES}}--> <!--{{NEWPAGES}}--> /*{{CFG}}*/{}
-├── designs/                      서식 디자인 모음: cover · heading(개요) · bullet(글머리표) · table — 종류별 CSS 파일 (README.md)
+├── designs/                      서식 디자인 모음: cover · heading(개요) · bullet(글머리표) · table · box(참고 상자) — 종류별 CSS 파일 (README.md)
 ├── templates/gray-blue/          「회색파랑이」 보고서 템플릿 (doc.css · pages.html · doc.json · new-pages.html · img/)
 ├── scripts/new-project.ps1       템플릿으로 새 문서 프로젝트 폴더 만들기 (저장 키는 저절로 새로 만듦)
 ├── scripts/build.ps1             프로젝트 폴더 → 터미널 HTML 한 파일 (그림은 data URI로 넣음)
@@ -40,7 +40,7 @@ doc-terminal/
 <문서 폴더>/
 ├── 원본/
 │   ├── pages.html      <section class="page" data-title data-sec …> 만 나열
-│   ├── doc.css         d- 접두사 클래스, 글꼴은 @font-face local() 별칭 (표지·개요·글머리표·표 모양은 designs/)
+│   ├── doc.css         d- 접두사 클래스, 글꼴은 @font-face local() 별칭 (표지·개요·글머리표·표·참고 상자 모양은 designs/)
 │   ├── doc.json        터미널 설정 + 보고서 구성(layout)
 │   ├── new-pages.html  (선택) 터미널 「＋ 쪽 추가」 견본 <template data-id data-label data-hint>
 │   ├── designs/        (선택) 이 문서에만 쓸 서식 디자인. 스킬 designs/와 같은 구조, 같은 id면 이쪽이 이김
@@ -59,6 +59,7 @@ doc-terminal/
 - 편집 속성: `data-al="l|c|r|j|d"`(왼·가운데·오른·양쪽·배분), `data-va="t|m|b"`(표 칸 세로), `data-fit`(한 줄 입력: 자간 −10%까지, 모자라면 장평 90%까지 줄여 한 줄에 맞추고 끝을 맞춤), 넣은 그림 `<figure class="d-fig" data-edit="id" data-al>`.
 - **본문 문단은 글머리 2단계(`d-b2`, ❍·○)부터 쓴다.** 1단계(`d-b1`, ❑·□)는 사용자가 따로 정할 때만. 그 아래로 3단계(-)·4단계(ㆍ)·참고(※).
 - 개요 2수준(`l1`, 제목을 뺀 가장 높은 소제목)은 내용 구분이 잘 보이게 위 여백을 크게 둔다(쪽 맨 위·머리표 바로 아래에서는 보통 여백). 새 개요 디자인도 이 규칙을 따른다.
+- **가운데 점(·)으로 구절을 잇지 않는다.** 「회원가입 · 권한 신청 (사용자)」처럼 띄어 쓴 가운뎃점으로 말을 나열하는 것은 AI 말투라 사람에게 올리는 보고서에 쓰지 않는다. 「회원가입 및 권한 신청(사용자)」, 「사용자 회원가입과 권한 신청」처럼 「및」, 「과/와」, 쉼표를 쓰거나 문장으로 푼다. 소제목·표 제목·글머리표 모두 같다.
 - 본문 줄바꿈은 어절 단위(`word-break:keep-all`), 글머리표 문단은 양쪽 정렬이 기본이다.
 - 모르는 값은 지어내지 말고 `<span class="tbd">○○</span>`. 터미널이 노랗게 표시하고 「빈칸·필요 자료」 탭에 모은다. PDF에도 노란 표시가 남는다.
 - 클래스는 모두 `d-` 접두사: 같은 쪽 DOM을 터미널 안에 복제해 넣으므로 터미널 UI 클래스와 부딪히면 안 된다.
@@ -86,7 +87,7 @@ doc-terminal/
    & "<스킬경로>\scripts\build.ps1" -Dir "<문서 폴더>\원본" -Out "<문서 폴더>\<문서이름>_소통터미널.html"
    & "<스킬경로>\scripts\print-check.ps1" -Html "<위 결과>" -OutDir "<scratchpad>\check"
    ```
-   build 경고(그림 없음·쪽 이름 겹침·목차 연결 끊김)가 없어야 하고, 터미널 「분량 점검」 탭에 「넘침」이 없어야 한다. PNG를 열어 눈으로 본다.
+   build 경고(그림 없음·쪽 이름 겹침·목차 연결 끊김)가 없어야 하고, 터미널 쪽 목록에 「넘침」 표시가 없어야 한다. PNG를 열어 눈으로 본다.
 6. 사용자에게 터미널 파일을 열어 고칠 곳을 남기라고 안내한다(쓰는 법은 `references/terminal-features.md`에서 필요한 만큼만 설명).
 
 ## 수정 요청이 오면

@@ -19,7 +19,7 @@
       { "id": "blank", "sec": "blank", "label": "표지 뒤 빈 쪽", "short": "빈 쪽", "on": true },
       { "id": "end", "sec": "end", "label": "끝 쪽 로고", "short": "끝 쪽", "on": true }
     ],
-    "default": { "kind": "formal", "cover": "A", "heading": "gb", "bullet": "gb", "table": "gb" },
+    "default": { "kind": "formal", "cover": "A", "heading": "gb", "bullet": "gb", "table": "gb", "box": "gb" },
     "frontSecs": ["cover", "blank", "toc", "divider"],
     "pageNo": "- {n} -"
   }

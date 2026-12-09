@@ -70,7 +70,6 @@ body.sizing{cursor:col-resize;user-select:none}
 .stagewrap{min-width:0}
 .stagebar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:8px}
 .stagebar h2{margin:0;font-size:16px}
-.stagebar .hint{color:var(--dim);font-size:12.5px;width:100%}
 .nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:3px 12px;font-size:13.5px;white-space:nowrap}
 .btn:hover:not(:disabled){border-color:var(--accent)}
@@ -278,9 +277,8 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
     <button type="button" id="tabDoc" class="on">문서</button>
     <button type="button" id="tabList">전체 목록</button>
     <button type="button" id="tabGap">빈칸·필요 자료</button>
-    <button type="button" id="tabStat">분량 점검</button>
     <button type="button" id="tabDesign">서식 디자인</button>
-    <button type="button" id="pdfBtn" class="pdfbtn" title="인쇄 창에서 대상을 「PDF로 저장」으로 고르세요">PDF로 저장</button>
+    <button type="button" id="pdfBtn" class="pdfbtn" title="인쇄 창에서 프린터를 고르거나, 대상을 「PDF로 저장」으로 고르면 PDF 파일로 저장됩니다">인쇄하기</button>
     <button type="button" id="expBtn" title="열린 수정 요청·직접 편집·붙인 그림을 파일 하나로 이 터미널 파일이 있는 폴더에 저장합니다(처음 한 번 그 폴더를 골라 주세요. Shift+누르기 = 폴더 다시 고르기). 채팅에 「내보낸 파일 반영해줘」라고 적으면 Claude가 그 파일을 읽습니다">요청 내보내기</button>
   </nav>
   <div class="opts" id="opts" role="group" aria-label="문서 구성" hidden></div>
@@ -296,8 +294,8 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
         <h2 id="stTitle"></h2>
         <div class="nav">
           <div class="seg" role="group" aria-label="지정 방식">
-            <button type="button" id="mBox" class="on" aria-pressed="true">영역 드래그</button>
-            <button type="button" id="mEd" aria-pressed="false" title="표 칸·문단·그림을 눌러 정렬과 한 줄 입력을 바로 바꾸고, 고친 글은 요청으로 남깁니다">편집</button>
+            <button type="button" id="mBox" class="on" aria-pressed="true" title="고칠 부분을 사각형으로 드래그해 요청을 남깁니다 (단축키 1)">영역 드래그</button>
+            <button type="button" id="mEd" aria-pressed="false" title="표 칸·문단·그림을 눌러 정렬과 한 줄 입력을 바로 바꾸고, 고친 글은 요청으로 남깁니다 (단축키 2)">편집</button>
           </div>
           <button type="button" class="btn sm" id="addPg" title="이 쪽 뒤에 새 쪽을 넣습니다">＋ 쪽 추가</button>
           <button type="button" class="btn sm" id="delPg" title="이 쪽을 문서에서 뺍니다. 왼쪽 목록 아래에서 되살릴 수 있습니다">－ 쪽 삭제</button>
@@ -311,7 +309,6 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
           <button type="button" class="btn sm" id="prev" aria-label="이전 쪽">◀</button>
           <button type="button" class="btn sm" id="next" aria-label="다음 쪽">▶</button>
         </div>
-        <span class="hint" id="hint"></span>
       </div>
       <div id="stageHost"></div>
       <div class="legend">
@@ -329,7 +326,6 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
 </section>
 <section id="vList" class="listview" hidden></section>
 <section id="vGap" hidden></section>
-<section id="vStat" hidden></section>
 <section id="vDesign" hidden></section>
 <div class="toast" id="toast" hidden></div>
 </div>
@@ -369,7 +365,7 @@ const pageByKey=k=>k?LIB.find(p=>p.dataset.edit===k||p.dataset.title===k)||null:
 const nOfKey=k=>{const p=pageByKey(k);return p?LIB.indexOf(p)+1:0;};
 /* 서식 디자인 목록: build.ps1이 designs/ 폴더에서 모아 넣는다 {cover:[{id,label,hint,file}],heading:[…format],bullet:[…],table:[…]} */
 const DESIGNS=/*{{DESIGNS}}*/null||{};
-const DCATS=[{k:'cover',label:'표지',hint:'표지 쪽 디자인 (정식 보고서에서 씀)'},{k:'heading',label:'개요',hint:'본문 소제목 4단계(개요 2~5)의 모양과 번호 형식'},{k:'bullet',label:'글머리표',hint:'문단 앞 기호 4단계와 참고(※)'},{k:'table',label:'표',hint:'일반 표(table.d-t)의 선·머리줄·바탕'}];
+const DCATS=[{k:'cover',label:'표지',hint:'표지 쪽 디자인 (정식 보고서에서 씀)'},{k:'heading',label:'개요',hint:'본문 소제목 4단계(개요 2~5)의 모양과 번호 형식'},{k:'bullet',label:'글머리표',hint:'문단 앞 기호 4단계와 참고(※)'},{k:'table',label:'표',hint:'일반 표(table.d-t)의 선·머리줄·바탕'},{k:'box',label:'참고 상자',hint:'관련 규정·근거 같은 참고 문구를 담는 사각 상자(div.d-refbox)'}];
 const DOPT=k=>DESIGNS[k]||[];
 /* 「＋ 쪽 추가」 견본 (new-pages.html) */
 const BPS=[...document.querySelectorAll('#bp template')].map(t=>({id:t.dataset.id||'body',label:t.dataset.label||'새 쪽',hint:t.dataset.hint||'',t}));
@@ -491,7 +487,7 @@ function applyLayout(){
   try{localStorage.setItem(CFG.key+'.layout',JSON.stringify(LAY));}catch(e){}
 }
 /* 구성 선택 줄: layout이 있으면 형식 단추, 표지 단추, 켜고 끄는 칸을 만든다 */
-/* 서식 줄: 표지(단추) · 개요 · 글머리표 · 표(고르기 칸) + 미리보기. 디자인이 하나도 없으면 안 보인다 */
+/* 서식 줄: 표지(단추) · 개요 · 글머리표 · 표 · 참고 상자(고르기 칸). 견본은 「서식 디자인」 탭에서 본다. 디자인이 하나도 없으면 안 보인다 */
 function buildOpts(){
   const o=$('opts');o.innerHTML='';
   const hasLay=!!(LC&&KINDS.length);
@@ -512,10 +508,8 @@ function buildOpts(){
       s.addEventListener('change',()=>setLayout({[c.k]:s.value}));
       g.append(el('label',{},el('span',{class:'k2',text:c.label}),s));
     });
-    g.append(el('button',{type:'button',class:'btn sm ghost',onclick:()=>switchView('design')},'미리보기'));
     o.append(g);
   }
-  if(hasLay)o.append(el('span',{class:'coord',id:'optInfo'}));
 }
 function syncOpts(){
   const K=KIND(),has=s=>!K||!K.secs||K.secs.includes(s);
@@ -1046,7 +1040,6 @@ let stageBox=null;
 function pos(b){const y0=H*SHEET;return 'left:'+(b.x/W*100)+'%;top:'+((b.y-y0)/H*100)+'%;width:'+(b.w/W*100)+'%;height:'+(b.h/H*100)+'%';}
 function renderStage(){
   $('stTitle').textContent=cur?pageName(cur,SHEET):'전체 공통 의견';
-  $('hint').textContent=(pick==='edit'?'표 칸·문단·그림을 누르면 오른쪽에서 글·정렬·한 줄 입력을 바로 고치고, 「수정 요청 저장」을 누르면 요청으로 남습니다(직접 고쳤으면 바꿀 내용은 비워도 됨). 표 칸은 Shift+누르기로 여러 칸':'고칠 부분을 사각형으로 드래그하면 그 안의 글자를 자동으로 읽어 옵니다')+'. Ctrl+V로 붙인 그림은 고른 곳(없으면 쪽 끝)에 바로 들어갑니다';
   $('delPg').disabled=!cur;
   const host=$('stageHost');host.innerHTML='';stageBox=null;
   if(!cur){host.append(el('div',{class:'box'},'문서 전체에 적용할 의견(문체·어미 통일, 용어, 목차 구성, 분량 등)을 모읍니다. 오른쪽 「영역 없이 의견 추가」로 적으세요.'));return;}
@@ -1243,7 +1236,7 @@ function startTextEdit(){
   TXE={el:e,path,fp:fpOf(e),n:cur,before:textOf(e),desc:descOf(els,pg)};
   e.setAttribute('contenteditable','true');e.setAttribute('spellcheck','false');e.classList.add('txe');e.focus();
   const r=document.createRange();r.selectNodeContents(e);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
-  e.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();endTextEdit(true);}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();endTextEdit(false);}});
+  e.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();endTextEdit(true);if((ev.ctrlKey||ev.metaKey)&&draft)saveForm();}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();endTextEdit(false);}});
   /* 오른쪽 칸 단추(「수정 요청 저장」 등)를 누르다 글 고치기가 끝나면, 화면을 다시 그리느라 그 단추 누름이 사라진다.
      그래서 그때는 단추 누름(click)이 시작될 때 글을 확정하고, 단추 동작은 그대로 이어지게 한다 */
   e.addEventListener('blur',ev=>{const to=ev.relatedTarget,T=TXE;
@@ -1588,6 +1581,19 @@ function openForm(id,box,auto,how,anc){
   selId=id;render();setTimeout(()=>{const f=$('fChange');if(f)f.focus({preventScroll:true});},0);
 }
 function closeForm(){draft=null;editId=null;render();}
+/* 영역 드래그(또는 편집에서 고른 곳)를 그림(PNG)으로 복사: 요청 칸 「그림 복사」 단추, 또는 고른 글 없이 Ctrl+C.
+   그 쪽 복제본과 문서 CSS를 SVG foreignObject에 담아 캔버스에 2배로 그린다(그림은 이미 data URI라 그대로 그려짐) */
+async function regionBlob(n,b,k){k=k||2;
+  const wrap=document.createElement('div');wrap.setAttribute('style','position:relative;margin:0;width:'+W+'px;height:'+PH(n)+'px;background:#fff');
+  const st=document.createElement('style');st.textContent=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
+  wrap.append(st,LIB[n-1].cloneNode(true));
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+Math.ceil(b.w*k)+'" height="'+Math.ceil(b.h*k)+'"><g transform="scale('+k+') translate('+(-b.x)+','+(-b.y)+')"><foreignObject x="0" y="0" width="'+W+'" height="'+PH(n)+'">'+new XMLSerializer().serializeToString(wrap)+'</foreignObject></g></svg>';
+  const im=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg));
+  const c=document.createElement('canvas');c.width=Math.ceil(b.w*k);c.height=Math.ceil(b.h*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0);
+  return await new Promise((r,j)=>c.toBlob(x=>x?r(x):j(new Error('toBlob')),'image/png'));}
+async function copyPick(){const d=draft;if(!d||!d.box||!cur){toast('먼저 문서에서 영역을 드래그하세요.');return;}
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':regionBlob(cur,d.box)})]);toast('고른 영역을 그림으로 복사했습니다.');}
+  catch(e){toast('이 화면에서는 그림 복사가 막혀 있습니다.');}}
 /* 미리보기로 잘라 보여 줄 범위: 선택이 작아도 최소 크기(가로 560·세로 180px)를 잡아 앞뒤 문맥과 함께 보여 준다.
    (작은 선택을 그대로 패널 너비에 맞추면 글자가 몇 배로 확대돼 보이므로) */
 function cropOf(b,pad,n){const H=PH(n==null?cur:n); /* 여러 장으로 나뉜 쪽이면 그 높이 안에서 */
@@ -1607,6 +1613,7 @@ function formBox(merged){
     else box.append(el('div',{class:'coord',text:cur?'위치 없음 · 문서에서 영역을 드래그하거나 편집에서 고르면 붙습니다':'전체 공통 의견'}));}
   const ta=(id,lab,key,ph,rows)=>{box.append(el('label',{class:'lbl',for:id,text:lab}));const t=el('textarea',{id,placeholder:ph,rows:rows||2});t.value=d[key];t.addEventListener('input',()=>{d[key]=t.value;});box.append(t);};
   ta('fCurrent','지금 적힌 내용 (자동으로 채움, 고쳐도 됨)','current','영역을 드래그하거나 편집에서 고르면 그 글이 들어옵니다');
+  if(d.box&&cur){const cb=el('button',{type:'button',class:'btn',title:'고른 영역을 그림으로 복사합니다 (고른 글이 없을 때 Ctrl+C)',text:'그림 복사'});cb.onclick=copyPick;box.append(cb);}
   /* 직접 수정(글·정렬·한 줄 입력·글머리 수준·그림)을 했으면 그것만으로 요청이 되므로 이 칸은 비워도 된다 */
   const np=pendCount(d),hasEd=np>0||d.figs.length>0||(it&&(it.eds||[]).length>0);
   ta('fChange','이렇게 바꿔 주세요 '+(hasEd?'(선택 · 직접 수정만 했으면 비워도 됩니다)':'(필수)'),'change',hasEd?'더 고칠 것이 있으면 적어 주세요. 비우면 「직접 수정을 원본에 옮겨 주세요」로 저장됩니다':'바꿀 문장, 숫자, 구성을 구체적으로 적어 주세요. 「더 자연스럽게」처럼 방향만 적어도 됩니다',3);
@@ -1764,29 +1771,16 @@ function renderGap(){
   v.append(wrap);
 }
 
-/* ---------- 분량 점검 ---------- */
-function renderStat(){
-  const v=$('vStat');v.innerHTML='';
-  const tot=ACT.reduce((a,n)=>a+CHARS[n-1],0);
-  const tb=el('table',{class:'stbl'},el('tr',{},el('th',{text:'쪽'}),el('th',{text:'제목'}),el('th',{text:'글자 수(공백 제외)'}),el('th',{text:'빈칸'}),el('th',{text:'열린 요청'}),el('th',{text:'상태'})));
-  ACT.forEach(n=>{const i=n-1;tb.append(el('tr',{},el('td',{class:'n',text:posOf(n)}),el('td',{text:TITLE(n)}),el('td',{class:'n',text:CHARS[i].toLocaleString()}),el('td',{class:'n',text:GAPS[i].length}),el('td',{class:'n',text:items.filter(x=>x.page===n&&isOpen(x)).length}),
-    el('td',{},OVER[i]?el('button',{type:'button',class:'btn sm danger',onclick:()=>{switchView('doc');go(n);}},'넘침 · 보기'):'정상')));});
-  tb.append(el('tr',{},el('td',{}),el('td',{},el('b',{text:'합계'})),el('td',{class:'n'},el('b',{text:tot.toLocaleString()})),el('td',{class:'n',text:GAPTOTAL}),el('td',{class:'n',text:items.filter(x=>ACT.includes(x.page)&&isOpen(x)).length}),el('td',{})));
-  const lim=CFG.charLimit?el('p',{style:'margin:8px 0 0;color:'+(tot>CFG.charLimit?'var(--must)':'var(--ok)'),text:'상한 '+CFG.charLimit.toLocaleString()+'자 대비 '+(tot>CFG.charLimit?(tot-CFG.charLimit).toLocaleString()+'자 초과':(CFG.charLimit-tot).toLocaleString()+'자 남음')}):
-    el('p',{class:'coord',text:'분량 상한이 있으면 파일 안 CFG.charLimit에 적어 두면 초과 여부를 함께 보여 줍니다.'});
-  v.append(el('div',{class:'gaps'},el('div',{class:'box'},el('h3',{text:'쪽별 분량과 넘침'}),
-    el('p',{style:'margin:0 0 8px;color:var(--fg2)',text:'「넘침」은 글이 A4 한 쪽 밖으로 밀려나 잘린 쪽입니다. 내용을 줄이거나 쪽을 나눠야 합니다.'}),tb,lim)));
-}
-
 /* ---------- 서식 디자인: 종류마다 견본을 나란히 보여 주고 눌러 고른다 ---------- */
 const SAMPLE={
   heading:o=>{const f=o.format||hfmt();const h=(lv,t)=>'<div class="d-h l'+lv+'"><b class="n">'+fmtH(f[lv-1]||'',[1,1,1,1])+'</b><span class="t">'+t+'</span></div>';
     return h(1,'추진 배경')+h(2,'현황')+h(3,'주요 내용')+h(4,'세부 사항');},
   bullet:()=>'<p class="d-b1">핵심 내용을 한 문장으로 적습니다. 글이 길어져 줄이 바뀌면 둘째 줄은 내용 첫 글자에 맞춰 들어갑니다.</p><p class="d-b2">세부 내용을 적습니다.</p><p class="d-b3">근거나 예시를 적습니다.</p><p class="d-b4">더 작은 단위의 설명을 적습니다.</p><p class="d-bn">참고 사항이나 출처를 적습니다.</p>',
-  table:()=>'<table class="d-t"><colgroup><col style="width:130px"><col><col style="width:130px"></colgroup><tr><th>구분</th><th>주요 내용</th><th>비고</th></tr><tr><td data-al="c">준비</td><td>추진 계획 수립과 예산 확보</td><td data-al="c">1분기</td></tr><tr><td data-al="c">시행</td><td>시범 운영 후 전체 확대</td><td data-al="c">2~3분기</td></tr><tr><td data-al="c">점검</td><td>성과 분석과 결과 보고</td><td data-al="c">4분기</td></tr></table>'
+  table:()=>'<table class="d-t"><colgroup><col style="width:130px"><col><col style="width:130px"></colgroup><tr><th>구분</th><th>주요 내용</th><th>비고</th></tr><tr><td data-al="c">준비</td><td>추진 계획 수립과 예산 확보</td><td data-al="c">1분기</td></tr><tr><td data-al="c">시행</td><td>시범 운영 후 전체 확대</td><td data-al="c">2~3분기</td></tr><tr><td data-al="c">점검</td><td>성과 분석과 결과 보고</td><td data-al="c">4분기</td></tr></table>',
+  box:()=>'<p class="d-b2">본문 문단이 이렇게 이어지다가, 아래에 참고할 규정을 상자로 붙입니다.</p><div class="d-refbox"><div class="hd">※ 관련 규정 <span>(○○ 내부 관리계획)</span></div><p>첫째 규정 내용을 적습니다. 길어지면 둘째 줄이 글머리 뒤에 맞춰 들어갑니다.</p><p>둘째 규정 내용을 적습니다.</p></div>'
 };
 /* 견본에서 잘라 보여 줄 범위 [x,y,w,h] (A4 px) — 카드가 작아도 글자가 보이게 왼쪽 위를 크게 */
-const SAMPLE_R={heading:[66,50,470,270],bullet:[66,45,560,250],table:[66,45,560,190]};
+const SAMPLE_R={heading:[66,50,470,270],bullet:[66,45,560,250],table:[66,45,560,190],box:[66,45,560,200]};
 function samplePrev(cat,o){
   const pg=el('section',{class:'page'});DCATS.forEach(c=>{if(c.k!=='cover'&&LAY[c.k])pg.setAttribute('data-d-'+c.k,LAY[c.k]);});
   pg.setAttribute('data-d-'+cat,o.id);pg.innerHTML=SAMPLE[cat](o);
@@ -1816,7 +1810,7 @@ function renderDesign(){
 const c0=()=>LC&&KIND()&&KIND().secs&&!KIND().secs.includes('cover')&&COVERS.length>1;
 
 /* ---------- 보기 전환 ---------- */
-const VIEWS={doc:'vDoc',list:'vList',gap:'vGap',stat:'vStat',design:'vDesign'},TABS={doc:'tabDoc',list:'tabList',gap:'tabGap',stat:'tabStat',design:'tabDesign'};
+const VIEWS={doc:'vDoc',list:'vList',gap:'vGap',design:'vDesign'},TABS={doc:'tabDoc',list:'tabList',gap:'tabGap',design:'tabDesign'};
 function switchView(v){
   view=v;for(const k in VIEWS){$(VIEWS[k]).hidden=k!==v;$(TABS[k]).classList.toggle('on',k===v);}render();
 }
@@ -1826,7 +1820,7 @@ function render(){
   sweepPend(); /* 저장하지 않고 떠난 요청의 임시 그림은 뺀다 */
   SHEET=cur?Math.max(0,Math.min(SHEET,(SH[cur-1]||1)-1)):0; /* 내용이 줄어 장이 없어졌으면 마지막 장으로 */
   if(view==='doc'){renderRail();renderStage();renderPanel();}
-  else if(view==='list')renderList();else if(view==='gap')renderGap();else if(view==='design')renderDesign();else renderStat();
+  else if(view==='list')renderList();else if(view==='gap')renderGap();else renderDesign();
   /* 새로 그린 쪽은 원래 크기(794px)라, 바로 줄여 맞추지 않으면 한순간 확대돼 보인다 → 그 자리에서 맞추고, 글꼴·배치가 끝난 다음 프레임에 한 번 더 */
   fitAll();requestAnimationFrame(()=>{fitAll();zoomLabel();});
 }
@@ -1853,6 +1847,20 @@ function zoomStep(d){
 $('zIn').onclick=()=>zoomStep(1);$('zOut').onclick=()=>zoomStep(-1);
 $('zFit').onclick=()=>{UI.z=0;applyUI();saveUI();};
 $('stageHost').addEventListener('wheel',e=>{if(!e.ctrlKey||!cur)return;e.preventDefault();zoomStep(e.deltaY<0?1:-1);},{passive:false});
+/* 휠로 장 넘기기: 장 끝(맨 위)에서 휠을 내리면(올리면) 다음(이전) 장. 그 끝에서 시작한 휠 동작일 때만 넘기고,
+   넘긴 뒤 0.4초만 휠을 막는다(계속 굴리던 휠·터치패드 관성은 새 장을 스크롤할 뿐, 끝에서 새로 시작한 휠이 아니라 또 넘어가지 않음) */
+const WHL={t:0,edge:false,until:0};
+$('stageHost').addEventListener('wheel',e=>{
+  if(e.ctrlKey||modal||view!=='doc'||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  const now=Date.now(),fresh=now-WHL.t>250;WHL.t=now;
+  if(now<WHL.until){e.preventDefault();return;}
+  const dir=e.deltaY>0?1:-1,se=document.scrollingElement||document.documentElement;
+  const atEdge=dir>0?se.scrollTop+innerHeight>=se.scrollHeight-2:se.scrollTop<=0;
+  if(fresh)WHL.edge=atEdge;if(!WHL.edge||!atEdge)return;
+  const s=SEQ(),i=s.findIndex(([n,j])=>n===cur&&(!n||j===SHEET));if((dir>0&&i>=s.length-1)||(dir<0&&i<=0))return;
+  e.preventDefault();step(dir);WHL.edge=false;WHL.until=now+400;
+  requestAnimationFrame(()=>{se.scrollTop=dir>0?0:se.scrollHeight;});
+},{passive:false});
 function wireSplit(sp,side){
   const set=v=>{if(side==='rail')UI.rail=clampN(90,420,v);else UI.panel=clampN(280,820,v);applyUI();};
   sp.addEventListener('pointerdown',e=>{
@@ -1953,7 +1961,13 @@ $('mBox').onclick=()=>setPick('box');$('mEd').onclick=()=>setPick('edit');
 $('cptBtn').onclick=compactAll;$('addPg').onclick=openAddPage;$('delPg').onclick=delPage;
 document.addEventListener('keydown',e=>{
   if(modal){if(e.key==='Escape')closeModal();else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&modal._undo){e.preventDefault();modal._undo();}return;}
-  if(view!=='doc')return;const t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'||t.tagName==='SELECT'||t.isContentEditable))return;
+  if(view!=='doc')return;const t=e.target;
+  /* 요청 칸에 쓰다가 Ctrl+Enter: 「수정 요청 저장」 (글 고치는 중이면 먼저 확정) */
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.code==='KeyC'&&draft&&draft.box&&cur){const a=document.activeElement,hasSel=(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT')&&a.selectionStart!==a.selectionEnd)||String(window.getSelection()||'').length>0;if(!hasSel){e.preventDefault();copyPick();return;}}
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&draft&&!e.isComposing){e.preventDefault();e.stopPropagation();if(TXE)endTextEdit(true);saveForm();return;}
+  if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'||t.tagName==='SELECT'||t.isContentEditable))return;
+  /* 1: 영역 드래그, 2: 편집 (한글 자판이어도 같은 키) */
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.code==='Digit1'||e.code==='Numpad1'||e.code==='Digit2'||e.code==='Numpad2')){const p=e.code.slice(-1)==='1'?'box':'edit';e.preventDefault();if(p!==pick)setPick(p);return;}
   if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);
   /* 편집 모드에서 문단·소제목·상자·그림을 고른 채 Delete: 그 부분 지우기(표 칸은 행·표를 골라야 해서 단추로만) */
   else if(e.key==='Delete'&&pick==='edit'&&ESEL&&ESEL.n===cur&&ESEL.kind==='block'&&!delOpOf()){e.preventDefault();delSel('el');}

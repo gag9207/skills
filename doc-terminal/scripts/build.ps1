@@ -4,7 +4,7 @@ param([Parameter(Mandatory=$true)][string]$Dir, [Parameter(Mandatory=$true)][str
 #   + new-pages.html (optional: page blueprints for the terminal's add-page button)
 #   + design library (skill designs/<category>/<id>.css, cover/<id>.html; the project's own designs/ folder adds or overrides by id)
 # into assets/term.html (terminal UI). The same file works as a local page and as a claude.ai artifact.
-# Design CSS of heading/bullet/table is scoped to [data-d-<category>="<id>"] (the terminal sets it on every page),
+# Design CSS of heading/bullet/table/box is scoped to [data-d-<category>="<id>"] (the terminal sets it on every page),
 #   so keep those files simple: plain rules only, no @media/@font-face, no commas inside parentheses.
 # Keep this file ASCII only: Windows PowerShell 5.1 misreads non-ASCII text in BOM-less scripts.
 $ErrorActionPreference = 'Stop'
@@ -22,7 +22,7 @@ $pages = ReadU "$Dir\pages.html"
 $newp = if (Test-Path "$Dir\new-pages.html") { ReadU "$Dir\new-pages.html" } else { '' }
 
 # ---- design library ----
-$cats = 'cover', 'heading', 'bullet', 'table'
+$cats = 'cover', 'heading', 'bullet', 'table', 'box'
 function Get-Meta($css) {
   $m = @{}
   $c = [regex]::Match($css, '/\*[\s\S]*?\*/')
