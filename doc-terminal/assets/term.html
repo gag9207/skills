@@ -32,6 +32,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-
 .ui button:disabled{opacity:.5;cursor:default}
 .ui :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hdr{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:14px 0 10px;border-bottom:1px solid var(--line)}
+/* 머리(제목·탭·서식 줄·안내)는 스크롤해도 늘 위에 보인다. 양옆 body 여백까지 바탕색으로 덮는다 */
+.hdr{position:sticky;top:0;z-index:30;background:var(--bg);box-shadow:-16px 0 0 var(--bg),16px 0 0 var(--bg)}
+html{scroll-padding-top:calc(var(--hdrH,0px) + 52px)}
 .hdr h1{margin:0;font-size:18px;text-wrap:balance}
 .hdr .sub{color:var(--dim);font-size:13px}
 .tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
@@ -50,7 +53,7 @@ body.sizing{cursor:col-resize;user-select:none}
 .stage.zoom{max-width:none;width:calc(794px * var(--z,1))}
 .zoomc button{min-width:28px}
 .zoomc #zFit{min-width:58px;font-variant-numeric:tabular-nums}
-.rail{display:flex;flex-direction:column;gap:6px;position:sticky;top:8px;max-height:calc(100vh - 16px);overflow-y:auto;padding-right:2px}
+.rail{display:flex;flex-direction:column;gap:6px;position:sticky;top:calc(var(--hdrH,0px) + 8px);max-height:calc(100vh - var(--hdrH,0px) - 56px);overflow-y:auto;padding-right:2px}
 .th{display:grid;gap:3px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px;text-align:left}
 .th.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .th .cap{display:flex;gap:6px;align-items:center;font-size:12px;line-height:1.35;min-width:0}
@@ -68,7 +71,9 @@ body.sizing{cursor:col-resize;user-select:none}
 .fit .page{pointer-events:none}
 .mini{aspect-ratio:794/1123;width:100%;border:1px solid var(--line)}
 .stagewrap{min-width:0}
-.stagebar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:8px}
+.stagebar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:8px;
+  /* 쪽 이름·편집 단추 줄도 늘 보인다: 머리 바로 아래에 붙는다 */
+  position:sticky;top:var(--hdrH,0px);z-index:25;background:var(--bg);padding:6px 0}
 .stagebar h2{margin:0;font-size:16px}
 .nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:3px 12px;font-size:13.5px;white-space:nowrap}
@@ -95,7 +100,7 @@ body.sizing{cursor:col-resize;user-select:none}
 .ov.pass .bx{pointer-events:none;background:transparent}
 .ov.pass .bx b{pointer-events:auto;cursor:pointer}
 .draft{position:absolute;border:2px dashed var(--sel);background:color-mix(in srgb,var(--sel) 12%,transparent);pointer-events:none}
-.panel{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-width:0}
+.panel{position:sticky;top:calc(var(--hdrH,0px) + 8px);max-height:calc(100vh - var(--hdrH,0px) - 56px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-width:0}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
 .box h3{margin:0 0 8px;font-size:15px}
 .lbl{display:block;font-size:12px;font-weight:700;color:var(--dim);margin:10px 0 4px;letter-spacing:.02em}
@@ -272,8 +277,7 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
 <div class="ui" id="ui">
 <div class="hdr">
   <div>
-    <h1>{{TERM_TITLE}}</h1>
-    <div class="sub" id="sub">초안 · 문서에서 고칠 곳을 드래그하거나 문장을 골라 수정 요청을 남깁니다</div>
+    <h1>AI 문서 작성 편집기</h1>
   </div>
   <nav class="tabs" aria-label="보기">
     <button type="button" id="tabDoc" class="on">문서</button>
@@ -307,6 +311,7 @@ a.btn{text-decoration:none;color:inherit;display:inline-block}
             <button type="button" id="zOut" title="쪽 작게 (Ctrl+휠)" aria-label="쪽 작게">－</button>
             <button type="button" id="zFit" title="가운데 칸 폭에 맞춤">맞춤</button>
             <button type="button" id="zIn" title="쪽 크게 (Ctrl+휠)" aria-label="쪽 크게">＋</button>
+            <button type="button" id="zPage" title="가운데 칸 높이에 맞춰 한 쪽 전체를 한눈에 봅니다">페이지 전체보기</button>
           </div>
           <button type="button" class="btn sm" id="prev" aria-label="이전 쪽">◀</button>
           <button type="button" class="btn sm" id="next" aria-label="다음 쪽">▶</button>
@@ -485,7 +490,7 @@ function applyLayout(){
 function buildOpts(){
   const o=$('opts');o.innerHTML='';
   const hasLay=!!(LC&&KINDS.length);
-  const dc=DCATS.filter(c=>c.k==='cover'?hasLay&&COVERS.length>1:DOPT(c.k).length>0);
+  const dc=DCATS.filter(c=>c.k==='cover'?hasLay&&COVERS.length>1:DOPT(c.k).length>1); /* 고를 것이 하나뿐인 종류(회색파랑이 고정)는 서식 줄에 보이지 않는다 */
   if(!hasLay&&!dc.length){o.hidden=true;return;}
   o.hidden=false;
   const seg=(id,list,on)=>{const g=el('div',{class:'seg',id});list.forEach(x=>g.append(el('button',{type:'button','data-v':x.id,title:x.hint||null,onclick:()=>on(x.id)},x.label)));return g;};
@@ -530,7 +535,7 @@ function setLayout(p){
   render();
 }
 /* j = 그 쪽 안의 몇 번째 장(넘쳐서 다음 장으로 넘어간 부분이면 1, 2 …) */
-const pageName=(n,j)=>n===0?'전체 공통':(posOf(n)?(posOf(n)+(j||0))+'쪽 「'+TITLE(n)+(j?' (이어서)':'')+'」':'「'+TITLE(n)+'」(지금 구성에서 빠진 쪽)');
+const pageName=(n,j)=>n===0?'전체 공통':(posOf(n)?(posOf(n)+(j||0))+'쪽 「'+TITLE(n)+'」':'「'+TITLE(n)+'」(지금 구성에서 빠진 쪽)');
 const shortName=(n,j)=>n===0?'공통':(posOf(n)?(posOf(n)+(j||0))+'쪽':'빠진 쪽');
 
 let items=[],cur=1,selId=null,draft=null,editId=null,confirmDel=null,view='doc',hl=true,flashIdx=-1,showDone=false,pick='box',ESEL=null;
@@ -683,6 +688,8 @@ function fitAll(root){
   });
 }
 try{new ResizeObserver(()=>fitAll()).observe(document.body);}catch(e){addEventListener('resize',()=>fitAll());}
+/* 늘 보이는 머리 높이 → 쪽 목록·오른쪽 칸이 그 아래에 붙도록 --hdrH로 알린다 */
+(()=>{const h=document.querySelector('.hdr');if(!h)return;const set=()=>document.documentElement.style.setProperty('--hdrH',h.offsetHeight+'px');set();try{new ResizeObserver(set).observe(h);}catch(e){addEventListener('resize',set);}})();
 
 /* ---------- 분량·넘침 측정: 실제 크기로 한 번 그려 보고 쪽 밖으로 넘친 글이 있는지 본다 ---------- */
 let OVER=[],CHARS=[];
@@ -693,7 +700,7 @@ function measure(){
   m.remove();
   const tot=ACT.reduce((a,n)=>a+CHARS[n-1],0),ov=ACT.filter(n=>OVER[n-1]).length;
   const ne=editCount(),nf=LIB.filter((p,i)=>ACT.includes(i+1)).reduce((a,p)=>a+p.querySelectorAll('[data-fit-st^="fail"]').length,0);
-  $('sub').textContent=layText()+' · '+NPG()+'쪽 · 공백 제외 '+tot.toLocaleString()+'자'+(CFG.charLimit?' / 상한 '+CFG.charLimit.toLocaleString()+'자':'')+(ov?' · 넘친 쪽 '+ov+'개':'')+(nf?' · 한 줄 못 맞춤 '+nf+'곳':'')+(ne?' · 직접 편집 '+ne+'건':'');
+  if($('sub'))$('sub').textContent=layText()+' · '+NPG()+'쪽 · 공백 제외 '+tot.toLocaleString()+'자'+(CFG.charLimit?' / 상한 '+CFG.charLimit.toLocaleString()+'자':'')+(ov?' · 넘친 쪽 '+ov+'개':'')+(nf?' · 한 줄 못 맞춤 '+nf+'곳':'')+(ne?' · 직접 편집 '+ne+'건':'');
 }
 
 /* ---------- 쪽 나누기: 화면과 PDF가 똑같이, 사람이 읽기 좋게 ----------
@@ -895,7 +902,7 @@ const isOpen=it=>it.status==='제안'||it.status==='요청'||it.status==='보류
 const label=it=>(it.origin==='claude'?'C':'R')+String(it.no||0).padStart(2,'0');
 const sortItems=(a,b)=>(a.page-b.page)||((a.box?a.box.y:-1)-(b.box?b.box.y:-1))||((a.no||0)-(b.no||0));
 function boxText(b){if(!b)return '영역 지정 없음';const p=v=>Math.round(v*100);return 'x '+b.x+'–'+(b.x+b.w)+', y '+b.y+'–'+(b.y+b.h)+' px (가로 '+p(b.x/W)+'–'+p((b.x+b.w)/W)+'%, 세로 '+p(b.y/H)+'–'+p((b.y+b.h)/H)+'%)'+
-  (b.y>=H?' · 넘쳐서 다음 장으로 넘어간 부분('+(Math.floor(b.y/H)+1)+'번째 장 「… (이어서)」, 그 장 기준 y '+Math.round(b.y%H)+'px)':'');}
+  (b.y>=H?' · 넘쳐서 다음 장으로 넘어간 부분('+(Math.floor(b.y/H)+1)+'번째 장, 그 장 기준 y '+Math.round(b.y%H)+'px)':'');}
 function toPrompt(list,bundle){
   const d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const out=['[문서 수정 요청] '+CFG.docLabel+' · '+layText()+' '+NPG()+'쪽 · '+ds+' · '+list.length+'건','좌표는 A4 한 쪽(794×1123px) 기준입니다. 「 」 안 쪽 이름은 문서의 <section data-title="…">와 같습니다. 「선택한 문장」이 있으면 그 글을 문서에서 찾아 고쳐 주세요.',''];
@@ -941,14 +948,14 @@ function refreshGaps(){GAPS=LIB.map((s,i)=>gapsOf(i+1));GAPTOTAL=ACT.reduce((a,n
 /* ---------- 레일 ---------- */
 function renderRail(){
   const r=$('rail');r.innerHTML='';
-  /* 넘쳐서 여러 장이 된 쪽은 PDF와 똑같이 장마다 한 칸(둘째 장부터 「(이어서)」) */
+  /* 넘쳐서 여러 장이 된 쪽은 PDF와 똑같이 장마다 한 칸(이름은 같고 쪽 번호만 다름 — 「(이어서)」 표시는 사용자가 빼 달라고 함) */
   [[0,0]].concat(ACT.flatMap(n=>Array.from({length:SH[n-1]||1},(_,j)=>[n,j]))).forEach(([n,j])=>{
     const its=items.filter(x=>x.page===n&&(!n||sheetOf(x.box,n)===j));
     const u=its.filter(isOpen).length,g=n&&!j?GAPS[n-1].length:0;
     const on=n===cur&&(!n||j===SHEET);
     const cnt=el('span',{class:'cnt'},g?el('i',{class:'g',title:'채워야 할 빈칸',text:g}):null,u?el('i',{class:'u',title:'열린 요청',text:u}):null);
-    /* 쪽 이름(「본문 1」「본문 1 (이어서)」)은 사용자가 불필요하다고 해 목록에 쓰지 않는다 — 번호와 작은 그림만(이름은 읽기 도구용 aria-label에만) */
-    r.append(el('button',{type:'button',class:'th'+(on?' on':''),'aria-current':on?'true':null,'aria-label':n?posOf(n)+j+'쪽 '+TITLE(n)+(j?' (이어서)':''):'전체 공통 의견',onclick:()=>go(n,j)},
+    /* 쪽 이름(「본문 1」)은 사용자가 불필요하다고 해 목록에 쓰지 않는다 — 번호와 작은 그림만(이름은 읽기 도구용 aria-label에만) */
+    r.append(el('button',{type:'button',class:'th'+(on?' on':''),'aria-current':on?'true':null,'aria-label':n?posOf(n)+j+'쪽 '+TITLE(n):'전체 공통 의견',onclick:()=>go(n,j)},
       n?fitBox(n,'mini',{x:0,y:H*j,w:W,h:H}):null,
       el('span',{class:'cap'},el('b',{text:n?posOf(n)+j:'＊'}),n?null:el('span',{text:'전체 공통 의견'}),cnt),
       n&&!j?el('span',{class:'meta'},(CHARS[n-1]||0).toLocaleString()+'자',OVER[n-1]?el('span',{class:'over',title:'한 장보다 큰 덩어리가 있어 잘립니다',text:'넘침'}):null,LIB[n-1].dataset.edit&&ADDED.has(LIB[n-1].dataset.edit)?el('span',{text:'· 추가한 쪽'}):null):null));
@@ -1033,12 +1040,13 @@ let stageBox=null;
 /* 가운데에는 고른 장 하나(쪽 안 y = H*SHEET ~ H*(SHEET+1))만 보이므로 그 장 기준으로 자리를 잡는다 */
 function pos(b){const y0=H*SHEET;return 'left:'+(b.x/W*100)+'%;top:'+((b.y-y0)/H*100)+'%;width:'+(b.w/W*100)+'%;height:'+(b.h/H*100)+'%';}
 function renderStage(){
-  $('stTitle').textContent=cur?pageName(cur,SHEET):'전체 공통 의견';
+  /* 가운데 위에는 쪽 번호만(쪽 이름 「본문 1」은 사용자가 빼 달라고 함). 지시문에는 쪽을 찾도록 이름을 그대로 적는다 */
+  $('stTitle').textContent=cur?(posOf(cur)?(posOf(cur)+SHEET)+'쪽':pageName(cur,SHEET)):'전체 공통 의견';
   $('delPg').disabled=!cur;
   const host=$('stageHost');host.innerHTML='';stageBox=null;
   if(!cur){host.append(el('div',{class:'box'},'문서 전체에 적용할 의견(문체·어미 통일, 용어, 목차 구성, 분량 등)을 모읍니다. 오른쪽 「영역 없이 의견 추가」로 적으세요.'));return;}
   const st=fitBox(cur,'stage'+(hl?' hl':'')+(pick==='edit'?' ed':''),{x:0,y:H*SHEET,w:W,h:H});stageBox=st; /* 여러 장으로 나뉜 쪽은 고른 장만 */
-  if(UI.z){st.classList.add('zoom');st.style.setProperty('--z',UI.z);}
+  {const zv=curZ();if(zv){st.classList.add('zoom');st.style.setProperty('--z',zv);}} /* 새 장도 지금 배율(페이지 전체보기면 계산한 값)로 */
   if(flashIdx>=0){const t=st.querySelectorAll('.tbd')[flashIdx];if(t)t.classList.add('flash');}
   /* 편집 모드에서도 저장한 요청의 자리를 영역 드래그처럼 상자·번호로 보여 준다. 상자는 누름을 막지 않고(문단 고르기 그대로), 번호표만 누를 수 있다 */
   if(pick==='edit'){wireEdit(st);const ovp=el('div',{class:'ov pass','aria-hidden':'true'});addMarks(ovp);st.append(ovp);host.append(st);return;}
@@ -1524,7 +1532,7 @@ function editBox(){
   const pg=stagePage(),S=ESEL&&ESEL.n===cur?ESEL:null,els=selEls();
   const grp=(k,...c)=>el('div',{class:'grp'},el('span',{class:'k',text:k}),...c);
   const segOf=(list,cv,on)=>{const g=el('div',{class:'seg'});list.forEach(([v,t])=>g.append(el('button',{type:'button',class:v===cv?'on':'','aria-pressed':v===cv?'true':'false',onclick:()=>on(v)},t)));return g;};
-  if(!S||S.kind==='page'||(S.kind!=='fig'&&!els.length))box.append(el('div',{class:'coord',text:'문서에서 표 칸·문단·그림을 누르세요. 글·정렬·한 줄 입력·삭제(Delete 키)는 여기서 바로 고치고, Claude에게 맡길 내용은 아래 「요청으로 남기기」에 적습니다. 어느 쪽이든 「수정 요청 저장」을 눌러야 남습니다. 표 칸은 Shift+누르기로 여러 칸, 「행·열·표 전체」로 넓힙니다.'}));
+  /* 아무것도 고르지 않았을 때의 사용법 안내 문구는 사용자가 빼 달라고 함 */
   const dop=S&&(S.kind==='cell'||S.kind==='block')?delOpOf():null;
   if(dop){ /* 지운 부분을 고른 채면 되돌리기만 */
     box.append(el('div',{class:'st2',text:eLabel(dop)+' '+(dop.desc||'')+'을(를) 지웠습니다. 문서에서는 보이지 않습니다.'}));
@@ -1847,18 +1855,33 @@ let uiRaf=0;
 function applyUI(){
   const app=document.querySelector('#vDoc .app');
   app.style.setProperty('--railW',UI.rail+'px');app.style.setProperty('--panelW',UI.panel+'px');
-  if(stageBox){stageBox.classList.toggle('zoom',!!UI.z);if(UI.z)stageBox.style.setProperty('--z',UI.z);else stageBox.style.removeProperty('--z');}
+  const zv=curZ();
+  if(stageBox){stageBox.classList.toggle('zoom',!!zv);if(zv)stageBox.style.setProperty('--z',zv);else stageBox.style.removeProperty('--z');}
   if(!uiRaf)uiRaf=requestAnimationFrame(()=>{uiRaf=0;fitAll();zoomLabel();});
 }
-function zoomLabel(){const b=$('zFit');if(!b)return;const w=stageBox?stageBox.clientWidth:0;b.textContent=w?Math.round(w/W*100)+'%':'맞춤';b.classList.toggle('on',!UI.z);b.title=UI.z?'눌러서 가운데 칸 폭에 맞춤':'가운데 칸 폭에 맞춘 크기';}
+/* 지금 배율. z='page'(페이지 전체보기)는 머리·쪽 단추 줄 아래 남은 높이(그리고 가운데 칸 폭)에 한 쪽이 통째로 들어가는 값.
+   스크롤 위치와 상관없도록 고정된 머리 높이(--hdrH)와 쪽 단추 줄 높이로 계산한다 */
+function curZ(){
+  if(UI.z!=='page')return UI.z;
+  const sb=document.querySelector('#vDoc .stagebar'),wr=document.querySelector('#vDoc .stagewrap');
+  const hdr=document.querySelector('.hdr'),app=document.querySelector('#vDoc .app');
+  /* 쪽 위: 머리 + 가운데 영역 위 간격 + 쪽 단추 줄(아래 간격 포함). 쪽 아래: 화면 아래 여백(body) + 쪽 틀 테두리 몇 px */
+  const top=(hdr?hdr.offsetHeight:0)+(app?parseFloat(getComputedStyle(app).marginTop)||0:0)+(sb?sb.offsetHeight+(parseFloat(getComputedStyle(sb).marginBottom)||0):0);
+  const bot=(parseFloat(getComputedStyle(document.body).paddingBottom)||0)+6;
+  const avail=innerHeight-top-bot,wv=wr?wr.clientWidth:W;
+  return Math.max(0.2,Math.min(avail/(W*1123/794),wv/W));
+}
+function zoomLabel(){const b=$('zFit');if(!b)return;const w=stageBox?stageBox.clientWidth:0;b.textContent=w?Math.round(w/W*100)+'%':'맞춤';b.classList.toggle('on',!UI.z);const pb=$('zPage');if(pb)pb.classList.toggle('on',UI.z==='page');b.title=UI.z?'눌러서 가운데 칸 폭에 맞춤':'가운데 칸 폭에 맞춘 크기';}
 const ZSTEPS=[0.5,0.67,0.75,0.9,1,1.1,1.25,1.5,1.75,2];
 function zoomStep(d){
-  const now=stageBox?stageBox.clientWidth/W:(UI.z||1);
+  const now=stageBox?stageBox.clientWidth/W:(typeof UI.z==='number'&&UI.z||1);
   const nx=d>0?ZSTEPS.find(z=>z>now+0.01):[...ZSTEPS].reverse().find(z=>z<now-0.01);
   if(nx==null)return;UI.z=nx;applyUI();saveUI();
 }
 $('zIn').onclick=()=>zoomStep(1);$('zOut').onclick=()=>zoomStep(-1);
 $('zFit').onclick=()=>{UI.z=0;applyUI();saveUI();};
+$('zPage').onclick=()=>{UI.z=UI.z==='page'?0:'page';applyUI();saveUI();if(UI.z==='page'){const wr=document.querySelector('#vDoc .stagewrap');if(wr)wr.scrollIntoView({block:'start'});}};
+addEventListener('resize',()=>{if(UI.z==='page')applyUI();});
 $('stageHost').addEventListener('wheel',e=>{if(!e.ctrlKey||!cur)return;e.preventDefault();zoomStep(e.deltaY<0?1:-1);},{passive:false});
 /* 휠로 장 넘기기: 장 끝(맨 위)에서 휠을 내리면(올리면) 다음(이전) 장. 그 끝에서 시작한 휠 동작일 때만 넘기고,
    넘긴 뒤 0.4초만 휠을 막는다(계속 굴리던 휠·터치패드 관성은 새 장을 스크롤할 뿐, 끝에서 새로 시작한 휠이 아니라 또 넘어가지 않음) */
@@ -1871,6 +1894,7 @@ $('stageHost').addEventListener('wheel',e=>{
   const atEdge=dir>0?se.scrollTop+innerHeight>=se.scrollHeight-2:se.scrollTop<=0;
   if(fresh)WHL.edge=atEdge;if(!WHL.edge||!atEdge)return;
   const s=SEQ(),i=s.findIndex(([n,j])=>n===cur&&(!n||j===SHEET));if((dir>0&&i>=s.length-1)||(dir<0&&i<=0))return;
+  if(!cur||!s[i+dir][0])return; /* 「전체 공통 의견」은 휠로 들어가거나 나오지 않는다(쪽 목록에서 눌러 들어감) */
   e.preventDefault();step(dir);WHL.edge=false;WHL.until=now+400;
   requestAnimationFrame(()=>{se.scrollTop=dir>0?0:se.scrollHeight;});
 },{passive:false});

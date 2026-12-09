@@ -6,7 +6,8 @@
 param(
   [Parameter(Mandatory=$true)][string]$Dir,
   [Parameter(Mandatory=$true)][string]$Out,
-  [string]$Template = ''
+  [string]$Template = '',
+  [string]$Terminal = ''    # built terminal HTML; its one-line fit results (data-fit) become char spacing / ratio. Default: newest terminal .html next to -Dir
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Drawing
@@ -46,6 +47,11 @@ $pHead = Find-Proto { param($p) $p -match 'colCnt="2"' -and $p -match 'styleIDRe
 $pL1 = Find-Proto { param($p) $p -match '<hp:rect' -and $p -match 'styleIDRef="3"' } 'heading level 1'
 $pL2 = Find-Proto { param($p) $p -match '<hp:rect' -and $p -match 'styleIDRef="4"' } 'heading level 2'
 $pL3 = Find-Proto { param($p) $p -match '<hp:rect' -and $p -match 'styleIDRef="5"' } 'heading level 3'
+# reference boxes (div.d-refbox): the template's two boxes, cloned and refilled
+#   title box: 4x3 table whose gray title cell (borderFill 9) sits on the top border
+#   dash box : 1x1 table, dashed border, light sky fill (borderFill 41)
+$pBoxTitle = Find-Proto { param($p) $p -match 'rowCnt="4" colCnt="3"' -and $p -match '<hp:tc [^>]*borderFillIDRef="9"' } 'title box (4x3 table)'
+$pBoxDash = Find-Proto { param($p) $p -match 'rowCnt="1" colCnt="1"' -and $p -match '<hp:tc [^>]*borderFillIDRef="41"' } 'dash box (1x1 table)'
 
 # ---------- unique ids for cloned / new objects ----------
 $script:uid = 1800000000
@@ -83,24 +89,26 @@ function Base-Xml([string]$kind, [int]$id) {
   if (-not $m.Success) { throw "$kind $id not in template" }
   return $m.Value
 }
-function CharPr([int]$base, [bool]$bold = $false, [string]$color = '', [string]$shade = '', [int]$height = 0) {
-  $k = "c|$base|$bold|$color|$shade|$height"
+function CharPr([int]$base, [bool]$bold = $false, [string]$color = '', [string]$shade = '', [int]$height = 0, [int]$spacing = 0, [int]$ratio = 0) {
+  $k = "c|$base|$bold|$color|$shade|$height|$spacing|$ratio"
   if ($script:cache.ContainsKey($k)) { return $script:cache[$k] }
   $x = Base-Xml 'charPr' $base
   $isBold = $x -match '<hh:bold/>'
-  if (-not $bold -and -not $color -and -not $shade -and -not $height -and -not $isBold) { $script:cache[$k] = $base; return $base }
+  if (-not $bold -and -not $color -and -not $shade -and -not $height -and -not $spacing -and -not $ratio -and -not $isBold) { $script:cache[$k] = $base; return $base }
   $id = $script:charNext; $script:charNext++
   $x = [regex]::Replace($x, '^<hh:charPr id="\d+"', '<hh:charPr id="' + $id + '"')
   if ($height) { $x = [regex]::Replace($x, ' height="\d+"', ' height="' + $height + '"', 1) }
   if ($color) { $x = [regex]::Replace($x, 'textColor="[^"]*"', 'textColor="' + $color + '"', 1) }
   if ($shade) { $x = [regex]::Replace($x, 'shadeColor="[^"]*"', 'shadeColor="' + $shade + '"', 1) }
+  if ($spacing) { $x = [regex]::Replace($x, '<hh:spacing [^>]*/>', { param($m) [regex]::Replace($m.Value, '="-?\d+"', '="' + $spacing + '"') }) }
+  if ($ratio) { $x = [regex]::Replace($x, '<hh:ratio [^>]*/>', { param($m) [regex]::Replace($m.Value, '="\d+"', '="' + $ratio + '"') }) }
   if ($bold -and -not $isBold) { $x = $x.Replace('<hh:underline', '<hh:bold/><hh:underline') }
   if (-not $bold -and $isBold) { $x = $x.Replace('<hh:bold/>', '') }
   [void]$script:addChar.Append($x)
   $script:cache[$k] = $id; return $id
 }
-function ParaPr([int]$base, [string]$align = '', [int]$line = 0, [int]$left = -1, [int]$intent = 99999, [string]$heading = '', [int]$prev = -1) {
-  $k = "p|$base|$align|$line|$left|$intent|$heading|$prev"
+function ParaPr([int]$base, [string]$align = '', [int]$line = 0, [int]$left = -1, [int]$intent = 99999, [string]$heading = '', [int]$prev = -1, [string]$wrap = '') {
+  $k = "p|$base|$align|$line|$left|$intent|$heading|$prev|$wrap"
   if ($script:cache.ContainsKey($k)) { return $script:cache[$k] }
   $x = Base-Xml 'paraPr' $base
   $id = $script:paraNext; $script:paraNext++
@@ -111,6 +119,7 @@ function ParaPr([int]$base, [string]$align = '', [int]$line = 0, [int]$left = -1
   if ($intent -ne 99999) { $x = [regex]::Replace($x, '<hc:intent value="-?\d+"', '<hc:intent value="' + $intent + '"') }
   if ($prev -ge 0) { $x = [regex]::Replace($x, '<hc:prev value="-?\d+"', '<hc:prev value="' + $prev + '"') }
   if ($heading) { $x = [regex]::Replace($x, '<hh:heading [^>]*/>', $heading) }
+  if ($wrap) { $x = [regex]::Replace($x, 'lineWrap="\w+"', 'lineWrap="' + $wrap + '"') }
   [void]$script:addPara.Append($x)
   $script:cache[$k] = $id; return $id
 }
@@ -133,17 +142,23 @@ function BorderFill([string]$l, [string]$r, [string]$t, [string]$b, [string]$fil
 
 # template ids (gray-blue): body text char 9 (Human Myeongjo 13pt), table text 27 (Malgun 11pt), table head 29 (bold)
 $C_BODY = 9; $C_CELL = 27; $C_CELLB = 29
+# table text uses the template's paragraph style 2 in Hangul's list, "pyo" (style id 1: paraPr 25 + charPr 10)
+$S_CELL = 1; $C_TCELL = 10
 $P_PLAIN = 55                    # justify, 200%
-$P_BUL = @{ 'd-b1' = 72; 'd-b2' = 75; 'd-b3' = 76 }
-$P_BUL['d-b4'] = ParaPr 76 -heading '<hh:heading type="NUMBER" idRef="5" level="5"/>'
+# template bullets (heading level is 0-based; paraHead level = it + 1):
+#   numbering 32: level 1 = box (Wingdings q), level 2 = circle (Wingdings m)  -> paraPr 72 is level 2 (circle)
+#   numbering 5 : level 3 = " - ", level 4 = " . "(middle dot)                -> paraPr 75 / 76
+$P_BUL = @{ 'd-b2' = 72; 'd-b3' = 75; 'd-b4' = 76 }
+$P_BUL['d-b1'] = ParaPr 72 -heading '<hh:heading type="NUMBER" idRef="32" level="1"/>'
 $P_BN = ParaPr 55 -left 4050 -intent -1950          # note line: mark at 54px, text at 80px
-$P_CELL_L = ParaPr 55 -align 'LEFT' -line 130
-$P_CELL_C = ParaPr 55 -align 'CENTER' -line 130
-$P_CELL_R = ParaPr 55 -align 'RIGHT' -line 130
-$P_CELL_J = ParaPr 55 -align 'JUSTIFY' -line 130
-$P_FIG = @{ 'c' = (ParaPr 55 -align 'CENTER' -line 100); 'l' = (ParaPr 55 -align 'LEFT' -line 100); 'r' = (ParaPr 55 -align 'RIGHT' -line 100) }
+$P_CELL_L = ParaPr 25 -align 'LEFT'
+$P_CELL_C = ParaPr 25 -align 'CENTER'
+$P_CELL_R = ParaPr 25 -align 'RIGHT'
+$P_CELL_J = ParaPr 25 -align 'JUSTIFY'
+# tables/pictures are placed treat-as-char; the paragraph holding them follows style 1 in Hangul's list, "batanggeul" (style id 0: paraPr 50 + charPr 9). Only the alignment is set.
+$P_FIG = @{ 'c' = (ParaPr 50 -align 'CENTER'); 'l' = (ParaPr 50 -align 'LEFT'); 'r' = (ParaPr 50 -align 'RIGHT') }
 $P_CAP = ParaPr 55 -align 'CENTER' -line 130
-$P_OBJ = ParaPr 55 -align 'LEFT' -line 100
+$P_OBJ = ParaPr 50 -align 'LEFT'
 $ALIGN = @{ 'l' = 'LEFT'; 'c' = 'CENTER'; 'r' = 'RIGHT'; 'j' = 'JUSTIFY'; 'd' = 'DISTRIBUTE' }
 
 # ---------- images ----------
@@ -261,7 +276,8 @@ function Inline([string]$html) {
   if (-not $res.Count) { [void]$res.Add((New-Object Collections.ArrayList)) }
   return , $res
 }
-function Runs($runs, [int]$baseChar, [int]$noteChar = 0) {
+function Runs($runs, [int]$baseChar, [int]$noteChar = 0, $fit = $null) {
+  $fsp = 0; $fra = 0; if ($fit) { $fsp = $fit.sp; $fra = $fit.ra }
   $sb = New-Object Text.StringBuilder
   foreach ($r in $runs) {
     if (-not $r.t) { continue }
@@ -269,14 +285,18 @@ function Runs($runs, [int]$baseChar, [int]$noteChar = 0) {
     $color = ''; $shade = ''
     if ($r.red) { $color = '#FF0000' }
     if ($r.tbd) { $shade = '#FEF3C7'; $color = '#92400E' }
-    $cid = CharPr $b -bold:([bool]$r.b) -color $color -shade $shade
+    $cid = CharPr $b -bold:([bool]$r.b) -color $color -shade $shade -spacing $fsp -ratio $fra
     [void]$sb.Append('<hp:run charPrIDRef="' + $cid + '"><hp:t>' + (Esc $r.t) + '</hp:t></hp:run>')
   }
   if ($sb.Length -eq 0) { [void]$sb.Append('<hp:run charPrIDRef="' + $baseChar + '"><hp:t/></hp:run>') }
   return $sb.ToString()
 }
-function Para([int]$paraPr, [string]$runsXml, [bool]$pageBreak = $false) {
-  '<hp:p id="0" paraPrIDRef="' + $paraPr + '" styleIDRef="0" pageBreak="' + ([int]$pageBreak) + '" columnBreak="0" merged="0">' + $runsXml + '</hp:p>'
+# Every paragraph Hangul saves carries a linesegarray (line layout cache). Hangul recomputes it on open,
+# but a paragraph without one makes the file look "not written by Hangul" and the security check
+# refuses it unless the document security level is lowered. So each new paragraph gets a placeholder.
+$LINESEG = '<hp:linesegarray><hp:lineseg textpos="0" vertpos="0" vertsize="1400" textheight="1400" baseline="1190" spacing="1400" horzpos="0" horzsize="48188" flags="393216"/></hp:linesegarray>'
+function Para([int]$paraPr, [string]$runsXml, [bool]$pageBreak = $false, [int]$style = 0) {
+  '<hp:p id="0" paraPrIDRef="' + $paraPr + '" styleIDRef="' + $style + '" pageBreak="' + ([int]$pageBreak) + '" columnBreak="0" merged="0">' + $runsXml + $LINESEG + '</hp:p>'
 }
 function ObjPara([string]$obj, [int]$paraPr = 0) {
   if (-not $paraPr) { $paraPr = $P_OBJ }
@@ -329,11 +349,11 @@ function Est-Height([string]$text, [int]$cellW, [int]$charH) {
   $lines = [Math]::Max(1, [Math]::Ceiling($len / $inner))
   return [int]($lines * $charH * 1.3 + 600)
 }
-function Cell-Paras([string]$html, [string]$al, [bool]$head, [int]$cellW) {
-  $base = $C_CELL; if ($head) { $base = $C_CELLB }
+function Cell-Paras([string]$html, [string]$al, [bool]$head, [int]$cellW, [bool]$oneLine = $false) {
+  $base = $C_TCELL; if ($head) { $base = CharPr $C_TCELL -bold $true }
   $pp = $P_CELL_L
   if ($head -or $al -eq 'c') { $pp = $P_CELL_C } elseif ($al -eq 'r') { $pp = $P_CELL_R } elseif ($al -eq 'j' -or $al -eq 'd') { $pp = $P_CELL_J }
-  $note = CharPr $C_CELL -height 900 -color '#333333'
+  $note = CharPr $C_TCELL -height 900 -color '#333333'
   $sb = New-Object Text.StringBuilder
   # figures inside a cell
   foreach ($fm in [regex]::Matches($html, '(?s)<figure\b.*?</figure>')) {
@@ -344,7 +364,8 @@ function Cell-Paras([string]$html, [string]$al, [bool]$head, [int]$cellW) {
   $html = [regex]::Replace($html, '(?s)<figure\b.*?</figure>', '')
   foreach ($p in (Inline $html)) {
     $isNote = ($p.Count -and $p[0].note)
-    [void]$sb.Append((Para $pp (Runs $p $base $note)))
+    $ppl = if ($oneLine) { ParaPr $pp -wrap 'SQUEEZE' } else { $pp }
+    [void]$sb.Append((Para $ppl (Runs $p $base $note) $false $S_CELL))
   }
   return $sb.ToString()
 }
@@ -379,7 +400,7 @@ function Conv-Table([string]$outer, [bool]$timeline = $false) {
       $w = 0; for ($k = $c; $k -lt [Math]::Min($ncols, $c + $cs); $k++) { $w += $colW[$k] }
       $al = Attr $at 'data-al'
       if ($timeline -and (Has-Class $at 'd')) { $al = 'c'; $in = '<b>' + $in + '</b>' }
-      $paras = Cell-Paras $in $al $head $w
+      $paras = Cell-Paras $in $al $head $w ($null -ne (Attr $at 'data-fit'))
       $va = switch (Attr $at 'data-va') { 't' { 'TOP' } 'b' { 'BOTTOM' } default { 'CENTER' } }
       [void]$cells.Add(@{ r = $r; c = $c; rs = $rs; cs = $cs; bf = $bf; paras = $paras; va = $va; head = $head })
       $hh = Est-Height (Text-Of $in) $w 1100; if ($in -match '<figure') { $hh = 2000 }
@@ -469,6 +490,18 @@ function Conv-ReportHead([string]$outer) {
     $dept = Text-Of ([regex]::Replace($tds[1], '(?s)<span[^>]*d-red[^>]*>.*?</span>', ''))
   }
   $x = Renew-Ids (Set-Texts $pHead @($title, $label, $dept, $date))
+  # title table: 47600 wide (template 47624 fits the body exactly), the cut taken from the wide right column; centered
+  $HEADW = 47600
+  $mW = [regex]::Match($x, '<hp:tbl [^>]*>\s*<hp:sz width="(\d+)"')
+  if ($mW.Success) {
+    $d = [int]$mW.Groups[1].Value - $HEADW
+    if ($d -ne 0) {
+      $x = $x.Substring(0, $mW.Groups[1].Index) + $HEADW + $x.Substring($mW.Groups[1].Index + $mW.Groups[1].Length)
+      $x = [regex]::Replace($x, '(<hp:cellAddr colAddr="1" rowAddr="\d+"\s*/>\s*<hp:cellSpan [^>]*/>\s*<hp:cellSz width=")(\d+)', { param($m) $m.Groups[1].Value + ([int]$m.Groups[2].Value - $d) })
+    }
+  }
+  $pid0 = [regex]::Match($x, '^<hp:p [^>]*paraPrIDRef="(\d+)"').Groups[1].Value
+  if ($pid0) { $x = [regex]::Replace($x, '^(<hp:p [^>]*paraPrIDRef=")\d+', '${1}' + (ParaPr ([int]$pid0) -align 'CENTER')) }
   return $x
 }
 function Conv-Heading($el) {
@@ -480,6 +513,96 @@ function Conv-Heading($el) {
   $x = Renew-Ids (Set-Texts $proto @($t))
   return ([regex]::Replace($x, ' pageBreak="1"', ' pageBreak="0"'))
 }
+
+# reference box: <div class="d-refbox"><div class="hd">title <span>(source)</span></div><p>line</p>...</div>
+# with a title line (.hd) -> title box, without -> dash box (same rule as designs/box/gb.css)
+function Fill-Cell([string]$tbl, [int]$col, [int]$row, [string]$paras, [int]$height = 0) {
+  $re = '(?s)<hp:tc [^>]*>(?:(?!</hp:tc>).)*?<hp:cellAddr colAddr="' + $col + '" rowAddr="' + $row + '"\s*/>.*?</hp:tc>'
+  $m = [regex]::Match($tbl, $re); if (-not $m.Success) { throw "box cell $col,$row not found" }
+  $tc = [regex]::Replace($m.Value, '(?s)(<hp:subList [^>]*>).*?(</hp:subList>)', { param($x) $x.Groups[1].Value + $paras + $x.Groups[2].Value })
+  if ($height) { $tc = [regex]::Replace($tc, '(<hp:cellSz width="\d+" height=")\d+"', '${1}' + $height + '"') }
+  return $tbl.Substring(0, $m.Index) + $tc + $tbl.Substring($m.Index + $m.Length)
+}
+function Conv-Box($el) {
+  $ch = Get-Children $el.inner
+  $hd = $ch | Where-Object { $_.tag -eq 'div' -and (Has-Class $_.attrs 'hd') } | Select-Object -First 1
+  $lines = @($ch | Where-Object { $_.tag -eq 'p' })
+  $useTitle = [bool]$hd
+  $proto = if ($useTitle) { $pBoxTitle } else { $pBoxDash }
+  $bodyCell = if ($useTitle) { [regex]::Match($proto, '(?s)<hp:tc [^>]*>(?:(?!</hp:tc>).)*?<hp:cellAddr colAddr="0" rowAddr="3"\s*/>').Value } else { $proto }
+  $cNorm = [int][regex]::Match($bodyCell, 'charPrIDRef="(\d+)"').Groups[1].Value
+  $pBase = [int][regex]::Match($bodyCell, 'paraPrIDRef="(\d+)"').Groups[1].Value
+  if ($useTitle) { $cNorm = 10; $pBase = 25 }    # body cell of the title box: Hanyang Jungothic 11pt
+  $pLine = ParaPr $pBase -align 'LEFT' -left 0 -intent -900     # "- " hanging indent
+  $pHd = ParaPr $pBase -align 'LEFT' -left 0 -intent 0
+  # title runs: text before <span> bold, the span (source) normal
+  $hdRuns = @()
+  if ($hd) {
+    $sp = [regex]::Match($hd.inner, '(?s)<span[^>]*>(.*?)</span>')
+    $main = Text-Of ([regex]::Replace($hd.inner, '(?s)<span[^>]*>.*?</span>', ''))
+    if ($main) { $hdRuns += @{ t = $main; b = $true } }
+    if ($sp.Success) { $hdRuns += @{ t = ' ' + (Text-Of $sp.Groups[1].Value); b = $false } }
+  }
+  $bodyXml = ''; $len = 0
+  if ($hd -and -not $useTitle) { $bodyXml += Para $pHd (Runs $hdRuns $cNorm); $len += 1 }
+  foreach ($p in $lines) {
+    foreach ($runs in (Inline $p.inner)) {
+      $runs.Insert(0, @{ t = '- ' }) | Out-Null
+      $bodyXml += Para $pLine (Runs $runs $cNorm)
+      $tx = ($runs | ForEach-Object { $_.t }) -join ''; $len += [Math]::Max(1, [Math]::Ceiling($tx.Length / 44))
+    }
+  }
+  if (-not $bodyXml) { $bodyXml = Para $pLine (Runs @() $cNorm) }
+  $bodyH = [int]($len * 1100 * 1.75 + 800)
+  if ($useTitle) {
+    $x = Fill-Cell $proto 1 0 (Para $pHd (Runs $hdRuns 24))
+    $x = Fill-Cell $x 0 3 $bodyXml $bodyH
+    $top = 2431   # title rows
+  } else {
+    $x = Fill-Cell $proto 0 0 $bodyXml $bodyH
+    $top = 0
+  }
+  $x = [regex]::Replace($x, '(<hp:tbl [^>]*>\s*<hp:sz width="\d+" widthRelTo="\w+" height=")\d+"', '${1}' + ($top + $bodyH) + '"')
+  $x = [regex]::Replace($x, ' pageBreak="1"', ' pageBreak="0"')
+  return (Renew-Ids $x)
+}
+
+# ---------- one-line fit (data-fit) ----------
+# The terminal measures each data-fit element and shrinks letter spacing (to -10%) then width (to 90%).
+# Open the built terminal headless, read those results, and use them as Hangul char spacing / ratio.
+$script:FITMAP = @{}
+function Norm-Text([string]$s) { ($s -replace '\s+', ' ').Trim() }
+function Fit-Of([string]$html) { $k = Norm-Text (Text-Of $html); if ($script:FITMAP.ContainsKey($k)) { return $script:FITMAP[$k] }; return $null }
+function Load-Fit {
+  $page = $Terminal
+  if (-not $page) {
+    $page = Get-ChildItem (Split-Path $Dir -Parent) -Filter '*.html' -File | Sort-Object LastWriteTime -Descending |
+      Where-Object { Select-String -Path $_.FullName -Pattern 'id="lib"' -SimpleMatch -Quiet } | Select-Object -First 1 -ExpandProperty FullName
+  }
+  if (-not $page -or -not (Test-Path $page)) { Write-Warning 'one-line fit: no terminal html found (run build.ps1 first); data-fit is ignored'; return }
+  $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $edge) { Write-Warning 'one-line fit: Edge not found; data-fit is ignored'; return }
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('hwpxfit-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+  New-Item -ItemType Directory $tmp | Out-Null
+  $h = Read-Utf8 $page
+  $js = "setTimeout(function(){var o=[];LIB.forEach(function(p){p.querySelectorAll('[data-fit]').forEach(function(e){o.push([e.textContent.replace(/\s+/g,' ').trim(),e.getAttribute('data-fit-st')||''])})});var d=document.createElement('pre');d.id='FITRES';d.textContent=JSON.stringify(o);document.body.append(d);},2500);"
+  $i = $h.LastIndexOf('})();'); if ($i -lt 0) { Write-Warning 'one-line fit: terminal script not found'; return }
+  [IO.File]::WriteAllText("$tmp\t.html", $h.Insert($i, $js), $UTF8)
+  $out = "$tmp\dom.txt"; $url = ([Uri]"$tmp\t.html").AbsoluteUri
+  Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ""' + $edge + '" --headless=new --disable-gpu --user-data-dir="' + $tmp + '\prof" --virtual-time-budget=15000 --dump-dom "' + $url + '" > "' + $out + '""') -WindowStyle Hidden
+  $txt = $null
+  for ($q = 0; $q -lt 45; $q++) { Start-Sleep 1; if (Test-Path $out) { $d = ""; try { $fs = New-Object IO.FileStream($out, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite); $sr = New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8); $d = $sr.ReadToEnd(); $sr.Close() } catch { }; $m = [regex]::Match($d, '(?s)<pre id="FITRES">(.*?)</pre>'); if ($m.Success) { $txt = Dec $m.Groups[1].Value; break } } }
+  Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$tmp*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Milliseconds 300; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  if (-not $txt) { Write-Warning 'one-line fit: terminal did not answer in time; data-fit is ignored'; return }
+  foreach ($r in ($txt | ConvertFrom-Json)) {
+    $st = ([string]$r[1]).Split(':'); $v = $null
+    switch ($st[0]) { 'ls' { $v = @{ sp = [int]$st[1]; ra = 0 } } 'sx' { $v = @{ sp = [int]$st[1]; ra = [int]$st[2] } } 'fail' { $v = @{ sp = -10; ra = 90 } } }
+    if ($v) { $script:FITMAP[(Norm-Text ([string]$r[0]))] = $v }
+  }
+}
+# not used any more: one-line paragraphs are exported as Hangul's own one-line option (lineWrap SQUEEZE),
+# so Hangul squeezes them with its real fonts. Load-Fit (browser-measured spacing) is kept only for reference.
 
 # ---------- read the document ----------
 $pagesHtml = Read-Utf8 (Join-Path $Dir 'pages.html')
@@ -512,6 +635,7 @@ foreach ($s in $sections) {
       foreach ($p in $ps) {
         if ($pre) { $p.Insert(0, @{ t = $pre }) | Out-Null; $pre = '' }
         $ppx = $pp; if ($al -and $ALIGN.ContainsKey($al)) { $ppx = ParaPr $pp -align $ALIGN[$al] }
+        if ($null -ne (Attr $a 'data-fit')) { $ppx = ParaPr $ppx -wrap 'SQUEEZE' }
         $x += Para $ppx (Runs $p $C_BODY)
       }
     }
@@ -520,6 +644,7 @@ foreach ($s in $sections) {
     elseif ($el.tag -eq 'figure') { $x = Conv-Figure $el }
     elseif ($el.tag -eq 'div' -and (Has-Class $a 'd-figrow')) { $x = Conv-FigRow $el }
     elseif ($el.tag -eq 'div' -and (Has-Class $a 'd-flow')) { $x = Conv-Flow $el.inner }
+    elseif ($el.tag -eq 'div' -and (Has-Class $a 'd-refbox')) { $x = Conv-Box $el }
     else {
       $t = Text-Of $el.inner
       if ($t) { Write-Warning ("exported as plain text: <" + $el.tag + " " + (Attr $a 'class') + ">"); $x = Para $P_PLAIN (Runs (Inline $el.inner)[0] $C_BODY) }
@@ -560,7 +685,13 @@ $title = ([regex]::Match($pagesHtml, '(?s)<td[^>]*class="t"[^>]*>(.*?)</td>').Gr
 if ($title) { $hpf = [regex]::Replace($hpf, '<opf:title>[^<]*</opf:title>', '<opf:title>' + (Esc (Text-Of $title)) + '</opf:title>') }
 [IO.File]::WriteAllText("$work\Contents\content.hpf", $hpf, $UTF8)
 if (Test-Path "$work\DocHistory") { Remove-Item "$work\DocHistory" -Recurse -Force }
-if (Test-Path "$work\Preview\PrvImage.png") { Remove-Item "$work\Preview\PrvImage.png" -Force }
+# the template's thumbnail shows the template's text: replace it with a blank page of the same size
+# (keep the part itself: files saved by Hangul always have one)
+if (Test-Path "$work\Preview\PrvImage.png") {
+  $pv = [Drawing.Image]::FromFile("$work\Preview\PrvImage.png"); $pw = $pv.Width; $ph = $pv.Height; $pv.Dispose()
+  $bm = New-Object Drawing.Bitmap $pw, $ph; $g = [Drawing.Graphics]::FromImage($bm); $g.Clear([Drawing.Color]::White); $g.Dispose()
+  $bm.Save("$work\Preview\PrvImage.png", [Drawing.Imaging.ImageFormat]::Png); $bm.Dispose()
+}
 $pt = $text.ToString(); if ($pt.Length -gt 1000) { $pt = $pt.Substring(0, 1000) }
 [IO.File]::WriteAllText("$work\Preview\PrvText.txt", $pt, $UTF8)
 $set = Read-Utf8 "$work\settings.xml"
@@ -572,20 +703,48 @@ foreach ($f in Get-ChildItem $work -Recurse -File | Where-Object { $_.Extension 
   try { [xml](Read-Utf8 $f.FullName) | Out-Null } catch { throw "broken XML: $($f.Name): $($_.Exception.Message)" }
 }
 
-# zip: mimetype first and stored
+# zip: mimetype first and STORED (method 0). Hangul rejects the file ("invalid document") otherwise.
+# .NET ZipArchive writes even NoCompression entries as Deflate (method 8), so a small zip writer is used.
+if (-not ('HwpxZip' -as [type])) {
+Add-Type -TypeDefinition @'
+using System; using System.IO; using System.IO.Compression; using System.Text; using System.Collections.Generic;
+public static class HwpxZip {
+  static uint[] T;
+  static uint Crc(byte[] b) {
+    if (T == null) { T = new uint[256]; for (uint i = 0; i < 256; i++) { uint c = i; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1; T[i] = c; } }
+    uint r = 0xFFFFFFFFu; foreach (byte x in b) r = T[(r ^ x) & 0xFF] ^ (r >> 8); return r ^ 0xFFFFFFFFu;
+  }
+  public static void Write(string outPath, string[] names, string[] files) {
+    using (var fs = new FileStream(outPath, FileMode.CreateNew)) using (var w = new BinaryWriter(fs)) {
+      var cen = new MemoryStream(); var cw = new BinaryWriter(cen); int n = 0;
+      ushort dt = (ushort)(((DateTime.Now.Year - 1980) << 9) | (DateTime.Now.Month << 5) | DateTime.Now.Day);
+      ushort tm = (ushort)((DateTime.Now.Hour << 11) | (DateTime.Now.Minute << 5) | (DateTime.Now.Second / 2));
+      for (int i = 0; i < names.Length; i++) {
+        byte[] raw = File.ReadAllBytes(files[i]); bool store = names[i] == "mimetype";
+        byte[] data = raw;
+        if (!store) { var ms = new MemoryStream(); using (var ds = new DeflateStream(ms, CompressionLevel.Optimal, true)) ds.Write(raw, 0, raw.Length); data = ms.ToArray(); }
+        byte[] nm = Encoding.UTF8.GetBytes(names[i]); uint crc = Crc(raw); uint off = (uint)fs.Position;
+        ushort flag = (ushort)(store ? 0 : 0x0800); ushort meth = (ushort)(store ? 0 : 8);
+        w.Write(0x04034b50u); w.Write((ushort)20); w.Write(flag); w.Write(meth); w.Write(tm); w.Write(dt);
+        w.Write(crc); w.Write((uint)data.Length); w.Write((uint)raw.Length); w.Write((ushort)nm.Length); w.Write((ushort)0); w.Write(nm); w.Write(data);
+        cw.Write(0x02014b50u); cw.Write((ushort)20); cw.Write((ushort)20); cw.Write(flag); cw.Write(meth); cw.Write(tm); cw.Write(dt);
+        cw.Write(crc); cw.Write((uint)data.Length); cw.Write((uint)raw.Length); cw.Write((ushort)nm.Length); cw.Write((ushort)0); cw.Write((ushort)0);
+        cw.Write((ushort)0); cw.Write((ushort)0); cw.Write(0u); cw.Write(off); cw.Write(nm); n++;
+      }
+      uint cdOff = (uint)fs.Position; byte[] cd = cen.ToArray(); w.Write(cd);
+      w.Write(0x06054b50u); w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)n); w.Write((ushort)n); w.Write((uint)cd.Length); w.Write(cdOff); w.Write((ushort)0);
+    }
+  }
+}
+'@ -ReferencedAssemblies System.IO.Compression
+}
 if (Test-Path $Out) { Remove-Item $Out -Force }
-$fs = [IO.File]::Open($Out, 'CreateNew')
-$zip = New-Object IO.Compression.ZipArchive($fs, [IO.Compression.ZipArchiveMode]::Create)
-function Add-Entry($full, $name, $level) {
-  $e = $zip.CreateEntry($name, $level); $st = $e.Open(); $b = [IO.File]::ReadAllBytes($full); $st.Write($b, 0, $b.Length); $st.Dispose()
-}
-Add-Entry "$work\mimetype" 'mimetype' ([IO.Compression.CompressionLevel]::NoCompression)
-foreach ($f in Get-ChildItem $work -Recurse -File) {
-  $rel = $f.FullName.Substring($work.Length + 1).Replace('\', '/')
-  if ($rel -eq 'mimetype') { continue }
-  Add-Entry $f.FullName $rel ([IO.Compression.CompressionLevel]::Optimal)
-}
-$zip.Dispose(); $fs.Dispose()
+# entry order: mimetype, then the template's own order, then anything new (images)
+$tz = [IO.Compression.ZipFile]::OpenRead($Template); $order = @($tz.Entries | ForEach-Object { $_.FullName }); $tz.Dispose()
+$all = @(Get-ChildItem $work -Recurse -File | ForEach-Object { $_.FullName.Substring($work.Length + 1).Replace('\', '/') })
+$names = @('mimetype') + @($order | Where-Object { $_ -ne 'mimetype' -and $all -contains $_ }) + @($all | Where-Object { $_ -ne 'mimetype' -and $order -notcontains $_ })
+$files = @($names | ForEach-Object { Join-Path $work ($_.Replace('/', '\')) })
+[HwpxZip]::Write($Out, [string[]]$names, [string[]]$files)
 Remove-Item $work -Recurse -Force
 $kb = [Math]::Round((Get-Item $Out).Length / 1KB)
 Write-Output ("hwpx: body sections $secNo, images " + $script:imgMap.Count + ", new char shapes " + ($script:charNext - $CHAR0) + " -> $Out ($kb KB)")
